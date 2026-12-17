@@ -1,0 +1,135 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-obsidian: #080808;
+  --color-ink: #f5f5f5;
+  --color-muted: #6e6e6e;
+  --color-dim: #525252;
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+@layer base {
+  html,
+  body {
+    background-color: #080808;
+    color: #f5f5f5;
+    color-scheme: dark;
+  }
+
+  ::selection {
+    background-color: #f5f5f5;
+    color: #080808;
+  }
+}
+
+@keyframes pluto-fade-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes pluto-dialog-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes pluto-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pluto-vector-flow {
+  from {
+    stroke-dashoffset: 28;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes pluto-vector-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* Pre-baked 4x4 micro-dither checkerboard + fine grain (zero filter repaint cost) */
+.pluto-dither-overlay {
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.045) 0.65px, transparent 0.65px),
+    radial-gradient(rgba(255, 255, 255, 0.025) 0.65px, transparent 0.65px);
+  background-size: 4px 4px, 6px 6px;
+  background-position: 0 0, 2px 2px;
+}
+
+.pluto-dither-rule {
+  height: 1px;
+  background-image: linear-gradient(
+    to right,
+    rgba(255, 255, 255, 0.14) 50%,
+    transparent 50%
+  );
+  background-size: 4px 1px;
+}
+
+.pluto-animate-rise {
+  animation: pluto-fade-up 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pluto-animate-rise-delay {
+  animation: pluto-fade-up 520ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+}
+
+.pluto-dialog-enter {
+  animation: pluto-dialog-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pluto-backdrop-enter {
+  animation: pluto-backdrop-in 160ms ease-out both;
+}
+
+.pluto-vector-stream {
+  stroke-dasharray: 4 10;
+  animation: pluto-vector-flow 1.2s linear infinite;
+}
+
+.pluto-vector-stream-reverse {
+  stroke-dasharray: 4 12;
+  animation: pluto-vector-flow 1.8s linear infinite reverse;
+}
+
+.pluto-vector-pulse {
+  animation: pluto-vector-pulse 2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pluto-animate-rise,
+  .pluto-animate-rise-delay,
+  .pluto-dialog-enter,
+  .pluto-backdrop-enter,
+  .pluto-vector-stream,
+  .pluto-vector-stream-reverse,
+  .pluto-vector-pulse {
+    animation: none;
+  }
+}

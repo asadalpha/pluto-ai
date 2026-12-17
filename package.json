@@ -1,0 +1,17 @@
+{
+  "name": "pluto",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pluto — Minimal Agent Skills Hub & open SKILL.md repository",
+  "packageManager": "pnpm@12.11.2",
+  "scripts": {
+    "dev": "pnpm --filter web dev",
+    "build": "pnpm --filter web build",
+    "start": "pnpm --filter web start",
+    "lint": "pnpm --filter web lint",
+    "mcp:build": "pnpm --filter @pluto/mcp build",
+    "sync:skills": "node scripts/generate-skills-index.mjs",
+    "test:mcp": "node scripts/verify-mcp.mjs",
+    "validate:skills": "node scripts/validate-skills.mjs"
+  }
+}

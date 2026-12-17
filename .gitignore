@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Next.js
+web/.next/
+web/out/
+
+# Build artifacts
+dist/
+build/
+*.tsbuildinfo
+
+# Local agent runtime state
+.gemini/
+.agents/
+
+# Env & local state
+.env
+.env*.local
+.DS_Store
+Thumbs.db

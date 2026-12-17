@@ -1,0 +1,491 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+
+const BUCKET_COUNT = 6;
+const BUCKET_ALPHAS = [0.1, 0.21, 0.35, 0.53, 0.74, 0.94] as const;
+
+// Classic 4x4 ordered Bayer dithering threshold matrix (0..15)
+const BAYER_4X4 = [
+  [0, 8, 2, 10],
+  [12, 4, 14, 6],
+  [3, 11, 1, 9],
+  [15, 7, 13, 5],
+] as const;
+
+function bayerThreshold(ix: number, iy: number): number {
+  const bx = ((ix % 4) + 4) & 3;
+  const by = ((iy % 4) + 4) & 3;
+  return (BAYER_4X4[by][bx] + 0.5) / 16;
+}
+
+/** Deterministic Mulberry32 PRNG so the point cloud is cohesive across loads. */
+function createRng(seed: number) {
+  let s = seed >>> 0;
+  return () => {
+    s += 0x6d2b79f5;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function distToSegment(
+  px: number,
+  py: number,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number
+): number {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq === 0) return Math.hypot(px - ax, py - ay);
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lenSq));
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+}
+
+function insideCapsule(
+  px: number,
+  py: number,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+  r: number
+): number {
+  const d = distToSegment(px, py, ax, ay, bx, by);
+  if (d > r) return 0;
+  return 0.44 + 0.56 * Math.pow(d / r, 0.72);
+}
+
+function sampleFigureMask(lx: number, ly: number, facing: 1 | -1): number {
+  const headX = facing * 0.008;
+  const headY = 0.375;
+  const headDist = Math.hypot((lx - headX) * 1.15, ly - headY);
+  if (headDist <= 0.029) {
+    return 0.5 + 0.5 * (headDist / 0.029);
+  }
+
+  let hit = 0;
+  hit = Math.max(
+    hit,
+    insideCapsule(lx, ly, 0, 0.19, facing * 0.006, 0.325, 0.044)
+  );
+  hit = Math.max(hit, insideCapsule(lx, ly, -0.006, 0.1, 0.006, 0.21, 0.04));
+  hit = Math.max(hit, insideCapsule(lx, ly, -0.017, 0.0, -0.013, 0.14, 0.022));
+  hit = Math.max(hit, insideCapsule(lx, ly, 0.017, 0.0, 0.013, 0.14, 0.022));
+
+  const reachShoulderX = facing * 0.032;
+  const reachElbowX = facing * 0.088;
+  const reachHandX = facing * 0.136;
+  hit = Math.max(
+    hit,
+    insideCapsule(lx, ly, reachShoulderX, 0.315, reachElbowX, 0.312, 0.017)
+  );
+  hit = Math.max(
+    hit,
+    insideCapsule(lx, ly, reachElbowX, 0.312, reachHandX, 0.316, 0.014)
+  );
+  hit = Math.max(
+    hit,
+    insideCapsule(
+      lx,
+      ly,
+      -facing * 0.034,
+      0.312,
+      -facing * 0.068,
+      0.205,
+      0.015
+    )
+  );
+
+  return hit;
+}
+
+interface CloudBuffers {
+  count: number;
+  x: Float32Array;
+  y: Float32Array;
+  z: Float32Array;
+  alpha: Float32Array;
+  size: Float32Array;
+  phase: Float32Array;
+  kind: Uint8Array; // 0 = sky star, 1 = terrain, 2 = ghost figure, 3 = bright figure, 4 = energy bridge
+}
+
+function buildPointCloud(): CloudBuffers {
+  const rand = createRng(20261212);
+  const maxPoints = 6800;
+
+  const x = new Float32Array(maxPoints);
+  const y = new Float32Array(maxPoints);
+  const z = new Float32Array(maxPoints);
+  const alpha = new Float32Array(maxPoints);
+  const size = new Float32Array(maxPoints);
+  const phase = new Float32Array(maxPoints);
+  const kind = new Uint8Array(maxPoints);
+
+  let idx = 0;
+
+  const pushPoint = (
+    px: number,
+    py: number,
+    pz: number,
+    pa: number,
+    ps: number,
+    pk: number
+  ) => {
+    if (idx >= maxPoints) return;
+    x[idx] = px;
+    y[idx] = py;
+    z[idx] = pz;
+    alpha[idx] = pa;
+    size[idx] = ps;
+    phase[idx] = rand() * Math.PI * 2;
+    kind[idx] = pk;
+    idx++;
+  };
+
+  // 1. Atmospheric dust & stars
+  for (let i = 0; i < 210; i++) {
+    pushPoint(
+      (rand() - 0.5) * 2.55,
+      0.26 + rand() * 0.72,
+      0.85 + rand() * 1.15,
+      0.13 + rand() * 0.38,
+      0.75 + rand() * 0.85,
+      0
+    );
+  }
+
+  // 2. Bayer-dithered sculptural rolling terrain ridges
+  const terrainHeight = (tx: number, tz: number) => {
+    const diagonal = -0.18 * tx + 0.12;
+    const ridge1 = Math.exp(-Math.pow((tz - (0.62 + 0.25 * tx)) * 3.1, 2));
+    const ridge2 = Math.exp(-Math.pow((tz - (1.02 - 0.14 * tx)) * 2.5, 2));
+    const ripple =
+      0.06 * Math.sin(tx * 3.2 + tz * 2.1) +
+      0.035 * Math.cos(tx * 5.8 - tz * 3.4);
+    return -0.22 + diagonal * 0.32 + ridge1 * 0.22 + ridge2 * 0.16 + ripple;
+  };
+
+  const cols = 120;
+  const rows = 46;
+  for (let r = 0; r < rows; r++) {
+    const tz = 0.2 + (r / (rows - 1)) * 1.48;
+    for (let c = 0; c < cols; c++) {
+      const tx = -1.34 + (c / (cols - 1)) * 2.68 + (rand() - 0.5) * 0.018;
+      const zJitter = tz + (rand() - 0.5) * 0.025;
+      const ty = terrainHeight(tx, zJitter);
+
+      const crest =
+        Math.exp(-Math.pow((zJitter - (0.62 + 0.25 * tx)) * 4.2, 2)) +
+        0.78 * Math.exp(-Math.pow((zJitter - (1.02 - 0.14 * tx)) * 3.4, 2));
+
+      const edgeFade = Math.max(0, 1 - Math.pow(Math.abs(tx) / 1.42, 2.2));
+      const depthFade = Math.max(0.18, 1 - (zJitter - 0.2) / 1.78);
+      const density = Math.min(0.98, (0.2 + crest * 0.72) * edgeFade);
+
+      // 4x4 Bayer ordered dithering gives print/halftone stipple rhythm
+      if (density < bayerThreshold(c, r) * 0.88 && rand() > 0.14) continue;
+
+      const lum = Math.min(0.92, (0.14 + crest * 0.54) * edgeFade * depthFade);
+      pushPoint(
+        tx,
+        ty + (rand() - 0.5) * 0.01,
+        zJitter,
+        lum,
+        0.78 + crest * 0.85,
+        1
+      );
+    }
+  }
+
+  // 3. Left figure (ethereal agent silhouette reaching right, Bayer-stippled)
+  const leftBaseX = -0.155;
+  const leftBaseZ = 0.88;
+  const leftBaseY = terrainHeight(leftBaseX, leftBaseZ) - 0.01;
+  let attempts = 0;
+  let spawnedLeft = 0;
+  while (spawnedLeft < 540 && attempts < 6000) {
+    attempts++;
+    const lx = (rand() - 0.5) * 0.34;
+    const ly = rand() * 0.43;
+    const shade = sampleFigureMask(lx, ly, 1);
+    if (shade > 0) {
+      const gx = Math.floor((lx + 0.2) * 160);
+      const gy = Math.floor(ly * 160);
+      if (shade * 0.96 >= bayerThreshold(gx, gy)) {
+        pushPoint(
+          leftBaseX + lx,
+          leftBaseY + ly,
+          leftBaseZ + (rand() - 0.5) * 0.03,
+          0.22 + shade * 0.36,
+          0.9 + rand() * 0.65,
+          2
+        );
+        spawnedLeft++;
+      }
+    }
+  }
+
+  // 4. Right figure (crisp luminous silhouette reaching left)
+  const rightBaseX = 0.155;
+  const rightBaseZ = 0.82;
+  const rightBaseY = terrainHeight(rightBaseX, rightBaseZ) - 0.01;
+  attempts = 0;
+  let spawnedRight = 0;
+  while (spawnedRight < 780 && attempts < 8000) {
+    attempts++;
+    const lx = (rand() - 0.5) * 0.34;
+    const ly = rand() * 0.43;
+    const shade = sampleFigureMask(lx, ly, -1);
+    if (shade > 0) {
+      const gx = Math.floor((lx + 0.2) * 180);
+      const gy = Math.floor(ly * 180);
+      if (shade >= bayerThreshold(gx, gy) * 0.72) {
+        pushPoint(
+          rightBaseX + lx,
+          rightBaseY + ly,
+          rightBaseZ + (rand() - 0.5) * 0.03,
+          0.48 + shade * 0.48,
+          0.95 + rand() * 0.82,
+          3
+        );
+        spawnedRight++;
+      }
+    }
+  }
+
+  // 5. Shimmering particle bridge connecting the two reaching hands
+  for (let i = 0; i < 72; i++) {
+    const t = rand();
+    const bx = -0.028 + t * 0.056;
+    const by =
+      (leftBaseY + rightBaseY) * 0.5 + 0.315 + (rand() - 0.5) * 0.022;
+    const bz = 0.85 + (rand() - 0.5) * 0.02;
+    pushPoint(bx, by, bz, 0.36 + rand() * 0.52, 0.85 + rand() * 0.75, 4);
+  }
+
+  return {
+    count: idx,
+    x,
+    y,
+    z,
+    alpha,
+    size,
+    phase,
+    kind,
+  };
+}
+
+export function ParticleHero() {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const container = containerRef.current;
+    if (!canvas || !container) return;
+
+    const ctx = canvas.getContext("2d", { alpha: true });
+    if (!ctx) return;
+
+    const cloud = buildPointCloud();
+    const reduceMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+
+    // Pre-allocate flat typed-array draw buckets -> zero GC allocations per frame
+    const bucketX = Array.from(
+      { length: BUCKET_COUNT },
+      () => new Float32Array(cloud.count)
+    );
+    const bucketY = Array.from(
+      { length: BUCKET_COUNT },
+      () => new Float32Array(cloud.count)
+    );
+    const bucketS = Array.from(
+      { length: BUCKET_COUNT },
+      () => new Float32Array(cloud.count)
+    );
+    const bucketCounts = new Uint16Array(BUCKET_COUNT);
+
+    let width = container.clientWidth || 1200;
+    let height = container.clientHeight || 520;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    const resize = () => {
+      if (!container || !canvas) return;
+      width = container.clientWidth || 1200;
+      height = container.clientHeight || 520;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+    };
+
+    resize();
+
+    let targetMouseX = 0;
+    let targetMouseY = 0;
+    let smoothMouseX = 0;
+    let smoothMouseY = 0;
+    let isVisible = true;
+    let rafId = 0;
+    let lastTime = performance.now();
+    let elapsed = 0;
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (reduceMotion) return;
+      const nx = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
+      const ny = (e.clientY / Math.max(1, window.innerHeight)) * 2 - 1;
+      targetMouseX = Math.max(-1, Math.min(1, nx));
+      targetMouseY = Math.max(-1, Math.min(1, ny));
+    };
+
+    const drawFrame = (timeSec: number) => {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+
+      const fov = Math.min(width, height * 1.45) * 0.92;
+      const camZ = 1.05;
+      const centerX = width * 0.5;
+      const centerY = height * 0.62;
+
+      const yaw = smoothMouseX * 0.06;
+      const pitch = smoothMouseY * 0.035;
+      const cosY = Math.cos(yaw);
+      const sinY = Math.sin(yaw);
+
+      bucketCounts.fill(0);
+
+      for (let i = 0; i < cloud.count; i++) {
+        const k = cloud.kind[i];
+        let px = cloud.x[i];
+        let py = cloud.y[i];
+        const pz = cloud.z[i];
+        const ph = cloud.phase[i];
+
+        if (!reduceMotion) {
+          if (k === 1) {
+            py += Math.sin(timeSec * 0.72 + px * 2.5 + pz * 1.7) * 0.012;
+          } else if (k === 2 || k === 3) {
+            py += Math.sin(timeSec * 0.95 + ph) * 0.0026;
+            px += Math.cos(timeSec * 0.62 + ph) * 0.0012;
+          } else if (k === 4) {
+            py += Math.sin(timeSec * 1.85 + ph) * 0.0055;
+            px += Math.sin(timeSec * 1.15 + ph) * 0.0045;
+          }
+        }
+
+        const rzBase = pz - 0.85;
+        const rx = px * cosY - rzBase * sinY;
+        const rz = px * sinY + rzBase * cosY + 0.85 + camZ;
+        if (rz <= 0.15) continue;
+
+        const scale = fov / rz;
+        const sx = centerX + rx * scale;
+        const sy = centerY - (py + pitch * 0.35) * scale;
+
+        if (sx < -4 || sx > width + 4 || sy < -4 || sy > height + 4) continue;
+
+        const bottomFade =
+          sy > height * 0.78
+            ? Math.max(0, 1 - (sy - height * 0.78) / (height * 0.22))
+            : 1;
+
+        let lum = cloud.alpha[i] * bottomFade;
+        if (!reduceMotion) {
+          if (k === 0) {
+            lum *= 0.7 + 0.3 * Math.sin(timeSec * 1.35 + ph);
+          } else if (k === 4) {
+            lum *= 0.78 + 0.22 * Math.sin(timeSec * 2.2 + ph);
+          }
+        }
+
+        if (lum <= 0.04) continue;
+
+        const b = Math.min(BUCKET_COUNT - 1, (lum * BUCKET_COUNT) | 0);
+        const slot = bucketCounts[b];
+        bucketX[b][slot] = sx;
+        bucketY[b][slot] = sy;
+        bucketS[b][slot] =
+          cloud.size[i] * Math.max(0.65, Math.min(1.45, 1.55 / rz));
+        bucketCounts[b] = slot + 1;
+      }
+
+      for (let b = 0; b < BUCKET_COUNT; b++) {
+        const len = bucketCounts[b];
+        if (len === 0) continue;
+        ctx.fillStyle = `rgba(245, 245, 245, ${BUCKET_ALPHAS[b]})`;
+        const xs = bucketX[b];
+        const ys = bucketY[b];
+        const ss = bucketS[b];
+        for (let j = 0; j < len; j++) {
+          const sz = ss[j];
+          ctx.fillRect(xs[j], ys[j], sz, sz);
+        }
+      }
+    };
+
+    const tick = (now: number) => {
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+
+      if (isVisible && !document.hidden) {
+        elapsed += dt;
+        const damping = 1 - Math.exp(-4.5 * dt);
+        smoothMouseX += (targetMouseX - smoothMouseX) * damping;
+        smoothMouseY += (targetMouseY - smoothMouseY) * damping;
+        drawFrame(elapsed);
+      }
+
+      if (!reduceMotion) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const resizeObserver = new ResizeObserver(() => {
+      resize();
+      if (reduceMotion) drawFrame(0);
+    });
+    resizeObserver.observe(container);
+
+    const intersectionObserver = new IntersectionObserver(
+      (entries) => {
+        isVisible = entries[0]?.isIntersecting ?? true;
+      },
+      { threshold: 0.02 }
+    );
+    intersectionObserver.observe(container);
+
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
+
+    drawFrame(0);
+    if (!reduceMotion) {
+      rafId = window.requestAnimationFrame(tick);
+    }
+
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener("pointermove", onPointerMove);
+      resizeObserver.disconnect();
+      intersectionObserver.disconnect();
+    };
+  }, []);
+
+  return (
+    <div
+      ref={containerRef}
+      aria-hidden="true"
+      className="pointer-events-none relative h-[360px] w-full overflow-hidden sm:h-[440px] lg:h-[510px]"
+    >
+      <canvas ref={canvasRef} className="block h-full w-full" />
+      <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#080808] via-[#080808]/65 to-transparent" />
+    </div>
+  );
+}
