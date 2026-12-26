@@ -1,0 +1,26 @@
+{
+  "name": "@pluto/mcp-worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Cloudflare Worker Streamable HTTP MCP server for Pluto Agent Skills Hub",
+  "scripts": {
+    "predev": "node ../../scripts/generate-skills-index.mjs",
+    "dev": "cf dev --port 8787",
+    "prebuild": "node ../../scripts/generate-skills-index.mjs",
+    "build": "cf build",
+    "deploy": "cf deploy",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.6.0",
+    "agents": "^0.38.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.2.3",
+    "cf": "^1.4.0",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.6"
+  }
+}

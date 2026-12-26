@@ -1,7 +1,10 @@
 packages:
   - "web"
   - "mcp"
+  - "workers/*"
 
 allowBuilds:
+  core-js-pure: false
   sharp: false
   unrs-resolver: false
+  workerd: true
