@@ -10,6 +10,9 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "@pluto/audit": "workspace:*",
+    "@pluto/context": "workspace:*",
+    "@pluto/evals": "workspace:*",
     "zod": "^4.6.7"
   },
   "devDependencies": {

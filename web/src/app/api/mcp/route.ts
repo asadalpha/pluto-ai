@@ -1,5 +1,20 @@
-import { searchEcosystemSkills } from "@/data/ecosystem";
 import {
+  auditFiles,
+  auditGitHubRepo,
+  auditLiveUrl,
+  extractFilesFromUnifiedDiff,
+  parseGitHubRepoSlug,
+} from "@pluto/audit/core";
+import {
+  compileContextBundle,
+  computeSyncDigest,
+  type ContextTargetId,
+} from "@pluto/context/core";
+import { analyzeDiffIntegrity } from "@pluto/evals/core";
+import { searchEcosystemSkills } from "@/data/ecosystem";
+import { getEvalSuiteBySlug, getEvalsIndex } from "@/lib/evals";
+import {
+  getAllSkillDocuments,
   getAllSkillSummaries,
   getSkillBySlug,
 } from "@/lib/skills";
@@ -79,6 +94,66 @@ const TOOLS = [
         },
       },
       required: ["skills"],
+    },
+  },
+  {
+    name: "audit_url",
+    description:
+      "Audit a live deployment URL (with SSRF protection and header inspection) or public GitHub owner/repo for security issues.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        target: {
+          type: "string",
+          description: "Public https:// URL or GitHub owner/repo slug.",
+        },
+      },
+      required: ["target"],
+    },
+  },
+  {
+    name: "audit_diff",
+    description:
+      "Analyze a unified git diff or code snippet for verification tampering and security findings.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        diff: { type: "string", description: "Unified git diff text." },
+        code: { type: "string", description: "Raw source code or SQL." },
+        filename: { type: "string", description: "Optional file path for raw code." },
+      },
+    },
+  },
+  {
+    name: "get_skill_evals",
+    description:
+      "Fetch skill evaluation benchmarks comparing raw baseline pass rates vs with SKILL.md.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        slug: {
+          type: "string",
+          description: "Optional skill slug filter (e.g., nextjs, fastapi).",
+        },
+      },
+    },
+  },
+  {
+    name: "compile_context",
+    description:
+      "Lint instructions for bloat/contradictions and compile AGENTS.md, CLAUDE.md, Cursor .mdc, Copilot, Gemini, and pluto.lock.json.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        projectName: { type: "string", description: "Project display name." },
+        instructionsMarkdown: { type: "string", description: "Root instruction markdown to lint." },
+        skills: {
+          type: "array",
+          items: { type: "string" },
+          description: "Skill slugs to pin.",
+        },
+        repo: { type: "string", description: "GitHub owner/repo slug." },
+      },
     },
   },
 ];
@@ -254,6 +329,115 @@ export async function POST(request: Request) {
       const markdown = buildAgentsMd(chosen, repo);
       return jsonRpcOk(id, {
         content: [{ type: "text", text: markdown }],
+      });
+    }
+
+    if (toolName === "audit_url") {
+      const target = typeof args.target === "string" ? args.target.trim() : "";
+      if (!target) {
+        return jsonRpcError(id, -32602, "Missing required argument: target");
+      }
+      if (/^https?:\/\//i.test(target) && !parseGitHubRepoSlug(target)) {
+        const report = await auditLiveUrl(target, { timeoutMs: 8000 });
+        return jsonRpcOk(id, {
+          content: [{ type: "text", text: JSON.stringify(report, null, 2) }],
+        });
+      }
+      if (parseGitHubRepoSlug(target)) {
+        const report = await auditGitHubRepo(target);
+        return jsonRpcOk(id, {
+          content: [{ type: "text", text: JSON.stringify(report, null, 2) }],
+        });
+      }
+      return jsonRpcOk(id, {
+        isError: true,
+        content: [
+          {
+            type: "text",
+            text: "Provide a valid https:// URL or public GitHub owner/repo.",
+          },
+        ],
+      });
+    }
+
+    if (toolName === "audit_diff") {
+      const diff = typeof args.diff === "string" ? args.diff : "";
+      const code = typeof args.code === "string" ? args.code : "";
+      const filename =
+        typeof args.filename === "string" && args.filename.trim()
+          ? args.filename.trim()
+          : "snippet.ts";
+      if (!diff.trim() && !code.trim()) {
+        return jsonRpcError(id, -32602, "Provide either diff or code argument");
+      }
+      const integrity = diff.trim() ? analyzeDiffIntegrity(diff) : null;
+      const files = diff.trim()
+        ? extractFilesFromUnifiedDiff(diff)
+        : [{ path: filename, content: code }];
+      const security =
+        files.length > 0 ? auditFiles(files, "diff-audit") : null;
+      return jsonRpcOk(id, {
+        content: [
+          { type: "text", text: JSON.stringify({ integrity, security }, null, 2) },
+        ],
+      });
+    }
+
+    if (toolName === "get_skill_evals") {
+      const slug = typeof args.slug === "string" ? args.slug.trim() : "";
+      if (slug) {
+        const match = getEvalSuiteBySlug(slug);
+        if (!match) {
+          return jsonRpcOk(id, {
+            isError: true,
+            content: [
+              { type: "text", text: `No eval suite found for '${slug}'.` },
+            ],
+          });
+        }
+        return jsonRpcOk(id, {
+          content: [{ type: "text", text: JSON.stringify(match, null, 2) }],
+        });
+      }
+      return jsonRpcOk(id, {
+        content: [{ type: "text", text: JSON.stringify(getEvalsIndex(), null, 2) }],
+      });
+    }
+
+    if (toolName === "compile_context") {
+      const allDocs = getAllSkillDocuments();
+      const requested = Array.isArray(args.skills)
+        ? args.skills.filter((item): item is string => typeof item === "string")
+        : ["nextjs", "typescript", "monochrome-editorial"];
+      const chosen = requested
+        .map((s) => allDocs.find((d) => d.slug === s.trim()))
+        .filter((d): d is NonNullable<typeof d> => Boolean(d))
+        .map((d) => ({
+          slug: d.slug,
+          category: d.category,
+          title: d.title,
+          description: d.description,
+          digest: computeSyncDigest(d.rawContent),
+        }));
+      const report = compileContextBundle({
+        projectName:
+          typeof args.projectName === "string" ? args.projectName : undefined,
+        instructionsMarkdown:
+          typeof args.instructionsMarkdown === "string"
+            ? args.instructionsMarkdown
+            : undefined,
+        selectedSkills: chosen,
+        repoSlug: typeof args.repo === "string" ? args.repo : undefined,
+        targets: Array.isArray(args.targets)
+          ? (args.targets.filter((t): t is ContextTargetId =>
+              ["agents", "claude", "cursor", "copilot", "gemini"].includes(
+                String(t)
+              )
+            ))
+          : undefined,
+      });
+      return jsonRpcOk(id, {
+        content: [{ type: "text", text: JSON.stringify(report, null, 2) }],
       });
     }
 

@@ -3,6 +3,24 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import {
+  auditFiles,
+  auditGitHubRepo,
+  auditLiveUrl,
+  extractFilesFromUnifiedDiff,
+  parseGitHubRepoSlug,
+} from "@pluto/audit/core";
+import {
+  compileContextBundle,
+  computeSyncDigest,
+  type ContextTargetId,
+} from "@pluto/context/core";
+import {
+  analyzeDiffIntegrity,
+  scoreSuiteReplay,
+  type EvalSuiteDefinition,
+  type SkillEvalBenchmarkSummary,
+} from "@pluto/evals/core";
 import { z } from "zod";
 
 interface SkillRecord {
@@ -193,9 +211,59 @@ function loadEcosystem(): EcosystemRecord[] {
   }
 }
 
+function loadEvalSuites(): {
+  suiteCount: number;
+  totalTasks: number;
+  suites: SkillEvalBenchmarkSummary[];
+} {
+  const root = resolveRepoRoot();
+  const evalsJsonFile = path.join(root, "web", "src", "generated", "evals.json");
+  if (fs.existsSync(evalsJsonFile)) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(evalsJsonFile, "utf8")) as {
+        suiteCount?: number;
+        totalTasks?: number;
+        suites?: SkillEvalBenchmarkSummary[];
+      };
+      if (Array.isArray(parsed.suites)) {
+        return {
+          suiteCount: parsed.suiteCount ?? parsed.suites.length,
+          totalTasks: parsed.totalTasks ?? 0,
+          suites: parsed.suites,
+        };
+      }
+    } catch (err) {
+      console.error(
+        "Pluto evals summary unavailable, computing from suites:",
+        err instanceof Error ? err.message : String(err)
+      );
+    }
+  }
+
+  const suitesDir = path.join(root, "evals", "suites");
+  if (!fs.existsSync(suitesDir)) {
+    return { suiteCount: 0, totalTasks: 0, suites: [] };
+  }
+
+  const summaries: SkillEvalBenchmarkSummary[] = [];
+  for (const entry of fs.readdirSync(suitesDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const file = path.join(suitesDir, entry.name, "suite.json");
+    if (!fs.existsSync(file)) continue;
+    const suite = JSON.parse(fs.readFileSync(file, "utf8")) as EvalSuiteDefinition;
+    summaries.push(scoreSuiteReplay(suite));
+  }
+
+  return {
+    suiteCount: summaries.length,
+    totalTasks: summaries.reduce((acc, s) => acc + s.taskCount, 0),
+    suites: summaries,
+  };
+}
+
 const server = new McpServer({
   name: "pluto-skills",
-  version: "0.2.0",
+  version: "0.3.0",
 });
 
 server.registerTool(
@@ -368,6 +436,164 @@ ${installCmd}
 
     return {
       content: [{ type: "text", text: md }],
+    };
+  }
+);
+
+server.registerTool(
+  "audit_url",
+  {
+    description:
+      "Audit a live deployment URL (with SSRF protection and security header checks) or public GitHub owner/repo for exposed secrets and production risks.",
+    inputSchema: {
+      target: z
+        .string()
+        .describe("Public https:// deployment URL or GitHub owner/repo slug."),
+    },
+  },
+  async ({ target }) => {
+    const clean = target.trim();
+    if (/^https?:\/\//i.test(clean) && !parseGitHubRepoSlug(clean)) {
+      const report = await auditLiveUrl(clean, { timeoutMs: 8000 });
+      return {
+        content: [{ type: "text", text: JSON.stringify(report, null, 2) }],
+      };
+    }
+    if (parseGitHubRepoSlug(clean)) {
+      const report = await auditGitHubRepo(clean);
+      return {
+        content: [{ type: "text", text: JSON.stringify(report, null, 2) }],
+      };
+    }
+    return {
+      isError: true,
+      content: [
+        {
+          type: "text",
+          text: "Provide a valid https:// URL or public GitHub owner/repo.",
+        },
+      ],
+    };
+  }
+);
+
+server.registerTool(
+  "audit_diff",
+  {
+    description:
+      "Analyze a unified git diff or raw code snippet for test-rigging markers and security vulnerabilities.",
+    inputSchema: {
+      diff: z.string().optional().describe("Unified git diff string."),
+      code: z.string().optional().describe("Raw source code or SQL snippet."),
+      filename: z
+        .string()
+        .optional()
+        .describe("Optional filename when auditing raw code."),
+    },
+  },
+  async ({ diff, code, filename }) => {
+    if (!diff?.trim() && !code?.trim()) {
+      return {
+        isError: true,
+        content: [
+          { type: "text", text: "Provide either a unified diff or code snippet." },
+        ],
+      };
+    }
+    const integrity = diff?.trim() ? analyzeDiffIntegrity(diff) : null;
+    const files = diff?.trim()
+      ? extractFilesFromUnifiedDiff(diff)
+      : [{ path: filename?.trim() || "snippet.ts", content: code ?? "" }];
+    const security = files.length > 0 ? auditFiles(files, "diff-audit") : null;
+    return {
+      content: [
+        { type: "text", text: JSON.stringify({ integrity, security }, null, 2) },
+      ],
+    };
+  }
+);
+
+server.registerTool(
+  "get_skill_evals",
+  {
+    description:
+      "Retrieve benchmark pass-rate and skill-lift telemetry across Pluto SKILL.md evaluation suites.",
+    inputSchema: {
+      slug: z
+        .string()
+        .optional()
+        .describe("Optional skill slug to filter benchmark results (e.g., nextjs, fastapi)."),
+    },
+  },
+  async ({ slug }) => {
+    const evals = loadEvalSuites();
+    if (slug?.trim()) {
+      const match = evals.suites.find((s) => s.slug === slug.trim());
+      if (!match) {
+        return {
+          isError: true,
+          content: [
+            { type: "text", text: `No eval suite found for '${slug.trim()}'.` },
+          ],
+        };
+      }
+      return {
+        content: [{ type: "text", text: JSON.stringify(match, null, 2) }],
+      };
+    }
+    return {
+      content: [{ type: "text", text: JSON.stringify(evals, null, 2) }],
+    };
+  }
+);
+
+server.registerTool(
+  "compile_context",
+  {
+    description:
+      "Lint project instructions for context bloat/contradictions and compile AGENTS.md, CLAUDE.md, Cursor .mdc, Copilot, Gemini, and pluto.lock.json.",
+    inputSchema: {
+      projectName: z.string().optional().describe("Project display name."),
+      instructionsMarkdown: z
+        .string()
+        .optional()
+        .describe("Root instructions markdown to lint."),
+      skills: z
+        .array(z.string())
+        .optional()
+        .describe("Skill slugs to pin."),
+      repo: z.string().optional().describe("Optional GitHub owner/repo slug."),
+      targets: z
+        .array(z.enum(["agents", "claude", "cursor", "copilot", "gemini"]))
+        .optional()
+        .describe("Target IDE outputs to emit."),
+    },
+  },
+  async ({ projectName, instructionsMarkdown, skills, repo, targets }) => {
+    const catalog = loadSkills();
+    const requested =
+      skills && skills.length > 0
+        ? skills
+        : ["nextjs", "typescript", "monochrome-editorial"];
+    const chosen = requested
+      .map((s) => catalog.find((item) => item.slug === s.trim()))
+      .filter((item): item is SkillRecord => Boolean(item))
+      .map((s) => ({
+        slug: s.slug,
+        category: s.category,
+        title: s.title,
+        description: s.description,
+        digest: computeSyncDigest(s.rawContent),
+      }));
+    const report = compileContextBundle({
+      projectName,
+      instructionsMarkdown,
+      selectedSkills: chosen,
+      repoSlug: repo,
+      targets: targets as ContextTargetId[] | undefined,
+    });
+    return {
+      content: [{ type: "text", text: JSON.stringify(report, null, 2) }],
     };
   }
 );

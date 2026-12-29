@@ -5,15 +5,18 @@
   "type": "module",
   "description": "Cloudflare Worker Streamable HTTP MCP server for Pluto Agent Skills Hub",
   "scripts": {
-    "predev": "node ../../scripts/generate-skills-index.mjs",
+    "predev": "node ../../scripts/generate-skills-index.mjs && node ../../scripts/generate-evals-index.mjs",
     "dev": "cf dev --port 8787",
-    "prebuild": "node ../../scripts/generate-skills-index.mjs",
+    "prebuild": "node ../../scripts/generate-skills-index.mjs && node ../../scripts/generate-evals-index.mjs",
     "build": "cf build",
     "deploy": "cf deploy",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.6.0",
+    "@pluto/audit": "workspace:*",
+    "@pluto/context": "workspace:*",
+    "@pluto/evals": "workspace:*",
     "agents": "^0.38.1",
     "zod": "^4.6.7"
   },

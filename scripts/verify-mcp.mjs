@@ -65,6 +65,48 @@ const requests = [
       arguments: { query: "remotion", includeExternal: true },
     },
   },
+  {
+    jsonrpc: "2.0",
+    id: 7,
+    method: "tools/call",
+    params: {
+      name: "audit_diff",
+      arguments: {
+        diff: [
+          "diff --git a/src/route.test.ts b/src/route.test.ts",
+          "+++ b/src/route.test.ts",
+          "@@ -1,1 +1,2 @@",
+          `+  ${"it." + "skip"}("tautology", () => {});`,
+          "diff --git a/src/query.ts b/src/query.ts",
+          "+++ b/src/query.ts",
+          "@@ -1,1 +1,1 @@",
+          "+await db.query(\`SELECT * FROM users WHERE id = '$" + "{id}'\`);",
+        ].join("\n"),
+      },
+    },
+  },
+  {
+    jsonrpc: "2.0",
+    id: 8,
+    method: "tools/call",
+    params: {
+      name: "get_skill_evals",
+      arguments: { slug: "nextjs" },
+    },
+  },
+  {
+    jsonrpc: "2.0",
+    id: 9,
+    method: "tools/call",
+    params: {
+      name: "compile_context",
+      arguments: {
+        projectName: "Pluto Demo",
+        skills: ["nextjs", "typescript"],
+        instructionsMarkdown: "Use pnpm cleanly.",
+      },
+    },
+  },
 ];
 
 let buffer = "";
@@ -93,7 +135,7 @@ child.stdout.on("data", (chunk) => {
     }
   }
 
-  if (responses.size >= 6) {
+  if (responses.size >= 9) {
     clearTimeout(timer);
     const listTools = responses.get(2)?.result?.tools?.map((t) => t.name) ?? [];
     const searchOut = JSON.parse(
@@ -103,6 +145,15 @@ child.stdout.on("data", (chunk) => {
     const agentsText = responses.get(5)?.result?.content?.[0]?.text ?? "";
     const extOut = JSON.parse(
       responses.get(6)?.result?.content?.[0]?.text ?? "[]"
+    );
+    const auditDiffOut = JSON.parse(
+      responses.get(7)?.result?.content?.[0]?.text ?? "{}"
+    );
+    const evalsOut = JSON.parse(
+      responses.get(8)?.result?.content?.[0]?.text ?? "{}"
+    );
+    const compileOut = JSON.parse(
+      responses.get(9)?.result?.content?.[0]?.text ?? "{}"
     );
 
     console.log("MCP tools:", listTools.join(", "));
@@ -123,13 +174,33 @@ child.stdout.on("data", (chunk) => {
       "->",
       extOut.map((s) => s.id ?? s.slug).join(", ")
     );
+    console.log(
+      "audit_diff passed/findings:",
+      auditDiffOut?.integrity?.passed,
+      "/",
+      auditDiffOut?.security?.findings?.length
+    );
+    console.log(
+      "get_skill_evals('nextjs') lift:",
+      `${evalsOut?.baselinePassRate}% -> ${evalsOut?.skillPassRate}%`
+    );
+    console.log(
+      "compile_context targets/grade:",
+      compileOut?.compiledFiles?.length,
+      "/",
+      compileOut?.grade
+    );
 
     if (
-      listTools.length !== 3 ||
+      listTools.length !== 7 ||
       searchOut.length !== 1 ||
       !skillText.includes("name: nextjs") ||
       !agentsText.includes("## Active Skills (3)") ||
-      extOut.length < 1
+      extOut.length < 1 ||
+      auditDiffOut?.integrity?.passed !== false ||
+      (auditDiffOut?.security?.findings?.length ?? 0) < 1 ||
+      evalsOut?.slug !== "nextjs" ||
+      compileOut?.compiledFiles?.length !== 5
     ) {
       console.error("MCP verification assertions failed!");
       child.kill();

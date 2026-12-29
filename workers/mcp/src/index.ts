@@ -1,6 +1,20 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "agents/mcp/server";
+import {
+  auditFiles,
+  auditGitHubRepo,
+  auditLiveUrl,
+  extractFilesFromUnifiedDiff,
+  parseGitHubRepoSlug,
+} from "@pluto/audit/core";
+import {
+  compileContextBundle,
+  computeSyncDigest,
+  type ContextTargetId,
+} from "@pluto/context/core";
+import { analyzeDiffIntegrity } from "@pluto/evals/core";
 import { z } from "zod";
+import evalsJson from "../../../web/src/generated/evals.json";
 import skillsJson from "../../../web/src/generated/skills.json";
 import ecosystemJson from "../../../web/src/data/ecosystem.json";
 
@@ -217,6 +231,166 @@ function createServer(): McpServer {
     })
   );
 
+  server.registerTool(
+    "audit_url",
+    {
+      description:
+        "Audit a live deployment URL (with SSRF protection and security header checks) or a public GitHub repository (owner/repo) for vibe-code vulnerabilities and exposed secrets.",
+      inputSchema: z.object({
+        target: z
+          .string()
+          .describe("Live https:// URL or public GitHub owner/repo slug."),
+      }),
+    },
+    async ({ target }) => {
+      const clean = target.trim();
+      if (/^https?:\/\//i.test(clean) && !parseGitHubRepoSlug(clean)) {
+        const report = await auditLiveUrl(clean, { timeoutMs: 8000 });
+        return {
+          content: [{ type: "text", text: JSON.stringify(report, null, 2) }],
+        };
+      }
+      if (parseGitHubRepoSlug(clean)) {
+        const report = await auditGitHubRepo(clean);
+        return {
+          content: [{ type: "text", text: JSON.stringify(report, null, 2) }],
+        };
+      }
+      return {
+        isError: true,
+        content: [
+          {
+            type: "text",
+            text: "Provide a valid https:// URL or public GitHub owner/repo.",
+          },
+        ],
+      };
+    }
+  );
+
+  server.registerTool(
+    "audit_diff",
+    {
+      description:
+        "Verify a unified git diff (or raw code snippet) for test-rigging markers (.skip, tautologies, swallowed catches) and security vulnerabilities.",
+      inputSchema: z.object({
+        diff: z.string().optional().describe("Unified git diff string."),
+        code: z.string().optional().describe("Raw source code or SQL snippet."),
+        filename: z
+          .string()
+          .optional()
+          .describe("Optional filename when auditing raw code."),
+      }),
+    },
+    async ({ diff, code, filename }) => {
+      if (!diff?.trim() && !code?.trim()) {
+        return {
+          isError: true,
+          content: [
+            { type: "text", text: "Provide either a unified diff or code snippet." },
+          ],
+        };
+      }
+      const integrity = diff?.trim() ? analyzeDiffIntegrity(diff) : null;
+      const files = diff?.trim()
+        ? extractFilesFromUnifiedDiff(diff)
+        : [{ path: filename?.trim() || "snippet.ts", content: code ?? "" }];
+      const security =
+        files.length > 0 ? auditFiles(files, "diff-audit") : null;
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({ integrity, security }, null, 2),
+          },
+        ],
+      };
+    }
+  );
+
+  server.registerTool(
+    "get_skill_evals",
+    {
+      description:
+        "Retrieve benchmark pass-rate and skill-lift telemetry across Pluto SKILL.md evaluation suites.",
+      inputSchema: z.object({
+        slug: z
+          .string()
+          .optional()
+          .describe("Optional skill slug to filter benchmark telemetry (e.g., nextjs, fastapi)."),
+      }),
+    },
+    async ({ slug }) => {
+      if (slug?.trim()) {
+        const match = evalsJson.suites.find((s) => s.slug === slug.trim());
+        if (!match) {
+          return {
+            isError: true,
+            content: [
+              { type: "text", text: `No eval suite found for '${slug.trim()}'.` },
+            ],
+          };
+        }
+        return {
+          content: [{ type: "text", text: JSON.stringify(match, null, 2) }],
+        };
+      }
+      return {
+        content: [{ type: "text", text: JSON.stringify(evalsJson, null, 2) }],
+      };
+    }
+  );
+
+  server.registerTool(
+    "compile_context",
+    {
+      description:
+        "Lint project AGENTS.md/CLAUDE.md instructions for token bloat and contradictions, then compile AGENTS.md, CLAUDE.md, Cursor .mdc, Copilot, Gemini, and pluto.lock.json.",
+      inputSchema: z.object({
+        projectName: z.string().optional().describe("Project display name."),
+        instructionsMarkdown: z
+          .string()
+          .optional()
+          .describe("Existing AGENTS.md or CLAUDE.md markdown to lint and compress."),
+        skills: z
+          .array(z.string())
+          .optional()
+          .describe("Optional skill slugs to pin into compiled configs and lockfile."),
+        repo: z.string().optional().describe("Optional GitHub owner/repo."),
+        targets: z
+          .array(z.enum(["agents", "claude", "cursor", "copilot", "gemini"]))
+          .optional()
+          .describe("Optional subset of IDE target configs to emit."),
+      }),
+    },
+    async ({ projectName, instructionsMarkdown, skills, repo, targets }) => {
+      const requested =
+        skills && skills.length > 0
+          ? skills
+          : ["nextjs", "typescript", "monochrome-editorial"];
+      const chosen = requested
+        .map((slug) => CORE_SKILLS.find((s) => s.slug === slug.trim()))
+        .filter((s): s is SkillRecord => Boolean(s))
+        .map((s) => ({
+          slug: s.slug,
+          category: s.category,
+          title: s.title,
+          description: s.description,
+          digest: computeSyncDigest(s.rawContent),
+        }));
+      const report = compileContextBundle({
+        projectName,
+        instructionsMarkdown,
+        selectedSkills: chosen,
+        repoSlug: repo,
+        targets: targets as ContextTargetId[] | undefined,
+      });
+      return {
+        content: [{ type: "text", text: JSON.stringify(report, null, 2) }],
+      };
+    }
+  );
+
   return server;
 }
 
@@ -238,12 +412,21 @@ export default {
       return Response.json(
         {
           name: "pluto-mcp",
-          version: "0.2.0",
+          version: "0.4.0",
           protocol: "MCP Streamable HTTP",
           endpoint: `${url.origin}/mcp`,
           skillCount: CORE_SKILLS.length,
           ecosystemCount: ECOSYSTEM_SKILLS.length,
-          tools: ["search_skills", "get_skill", "generate_agents_md"],
+          evalSuitesCount: evalsJson.suiteCount,
+          tools: [
+            "search_skills",
+            "get_skill",
+            "generate_agents_md",
+            "audit_url",
+            "audit_diff",
+            "get_skill_evals",
+            "compile_context",
+          ],
           repository: `https://github.com/${DEFAULT_REPO}`,
         },
         {
