@@ -132,8 +132,37 @@ export function ConnectModal() {
   const tabs: { id: ConnectTab; label: string }[] = [
     { id: "cli", label: "npx skills" },
     { id: "agents", label: `AGENTS.md (${selectedSlugs.length})` },
-    { id: "mcp", label: "MCP & Endpoints" },
+    { id: "mcp", label: "MCP" },
+    { id: "hooks", label: "Hooks" },
   ];
+
+  const claudeStopHookSnippet = JSON.stringify(
+    {
+      hooks: {
+        Stop: [
+          {
+            matcher: "",
+            hooks: [
+              {
+                type: "command",
+                command: "pnpm audit:scan . && pnpm verify:gate",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    null,
+    2
+  );
+
+  const gitPrePushHookSnippet = [
+    "#!/usr/bin/env sh",
+    "set -e",
+    "pnpm context:lint",
+    "pnpm audit:scan .",
+    "pnpm verify:gate",
+  ].join("\n");
 
   return (
     <div
@@ -380,8 +409,12 @@ export function ConnectModal() {
                 </pre>
                 <p className="text-[12px] text-[#6E6E6E]">
                   Exposes <code className="text-[#D4D4D4]">search_skills</code>,{" "}
-                  <code className="text-[#D4D4D4]">get_skill</code>, and{" "}
-                  <code className="text-[#D4D4D4]">generate_agents_md</code>.
+                  <code className="text-[#D4D4D4]">get_skill</code>,{" "}
+                  <code className="text-[#D4D4D4]">generate_agents_md</code>,{" "}
+                  <code className="text-[#D4D4D4]">audit_url</code>,{" "}
+                  <code className="text-[#D4D4D4]">audit_diff</code>,{" "}
+                  <code className="text-[#D4D4D4]">get_skill_evals</code>, and{" "}
+                  <code className="text-[#D4D4D4]">compile_context</code>.
                 </p>
               </div>
 
@@ -422,6 +455,34 @@ export function ConnectModal() {
                     <CopyButton value={`${origin}/api/mcp`} label="Copy URL" />
                   </div>
                 </div>
+              </div>
+            </div>
+          )}
+
+          {connectTab === "hooks" && (
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#525252]">
+                    Claude Code Stop Gate (.claude/settings.json)
+                  </span>
+                  <CopyButton value={claudeStopHookSnippet} label="Copy JSON" />
+                </div>
+                <pre className="overflow-x-auto rounded-[2px] border border-white/10 bg-[#0E0E0E] p-3.5 font-mono text-[12px] leading-[1.55] text-[#E5E5E5]">
+                  <code>{claudeStopHookSnippet}</code>
+                </pre>
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#525252]">
+                    Git Pre-Push Gate (.git/hooks/pre-push)
+                  </span>
+                  <CopyButton value={gitPrePushHookSnippet} label="Copy Script" />
+                </div>
+                <pre className="overflow-x-auto rounded-[2px] border border-white/10 bg-[#0E0E0E] p-3.5 font-mono text-[12px] leading-[1.55] text-[#D4D4D4]">
+                  <code>{gitPrePushHookSnippet}</code>
+                </pre>
               </div>
             </div>
           )}

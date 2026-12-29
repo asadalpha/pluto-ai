@@ -26,11 +26,22 @@
 @keyframes pluto-fade-up {
   from {
     opacity: 0;
-    transform: translate3d(0, 8px, 0);
+    transform: translate3d(0, 10px, 0);
   }
   to {
     opacity: 1;
     transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes pluto-rule-draw {
+  from {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(1);
   }
 }
 
@@ -73,6 +84,35 @@
   }
 }
 
+@keyframes pluto-marquee {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes pluto-progress-sweep {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes pluto-caret-blink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0.15;
+  }
+}
+
 /* Pre-baked 4x4 micro-dither checkerboard + fine grain (zero filter repaint cost) */
 .pluto-dither-overlay {
   background-image:
@@ -86,18 +126,23 @@
   height: 1px;
   background-image: linear-gradient(
     to right,
-    rgba(255, 255, 255, 0.14) 50%,
+    rgba(255, 255, 255, 0.16) 50%,
     transparent 50%
   );
   background-size: 4px 1px;
 }
 
 .pluto-animate-rise {
-  animation: pluto-fade-up 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: pluto-fade-up 440ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .pluto-animate-rise-delay {
-  animation: pluto-fade-up 520ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+  animation: pluto-fade-up 540ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+}
+
+.pluto-rule-reveal {
+  transform-origin: left center;
+  animation: pluto-rule-draw 640ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .pluto-dialog-enter {
@@ -110,26 +155,61 @@
 
 .pluto-vector-stream {
   stroke-dasharray: 4 10;
-  animation: pluto-vector-flow 1.2s linear infinite;
+  animation: pluto-vector-flow 1.15s linear infinite;
 }
 
 .pluto-vector-stream-reverse {
   stroke-dasharray: 4 12;
-  animation: pluto-vector-flow 1.8s linear infinite reverse;
+  animation: pluto-vector-flow 1.7s linear infinite reverse;
 }
 
 .pluto-vector-pulse {
   animation: pluto-vector-pulse 2s ease-in-out infinite;
 }
 
+.pluto-marquee-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: pluto-marquee 42s linear infinite;
+}
+
+.pluto-marquee-track-reverse {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: pluto-marquee 48s linear infinite reverse;
+}
+
+.pluto-marquee-container:hover .pluto-marquee-track,
+.pluto-marquee-container:focus-within .pluto-marquee-track,
+.pluto-marquee-container:hover .pluto-marquee-track-reverse,
+.pluto-marquee-container:focus-within .pluto-marquee-track-reverse {
+  animation-play-state: paused;
+}
+
+.pluto-caret-blink {
+  animation: pluto-caret-blink 1.05s steps(1, end) infinite;
+}
+
+.pluto-stage-progress {
+  transform-origin: left center;
+  animation: pluto-progress-sweep 3200ms linear both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pluto-animate-rise,
   .pluto-animate-rise-delay,
+  .pluto-rule-reveal,
   .pluto-dialog-enter,
   .pluto-backdrop-enter,
   .pluto-vector-stream,
   .pluto-vector-stream-reverse,
-  .pluto-vector-pulse {
+  .pluto-vector-pulse,
+  .pluto-marquee-track,
+  .pluto-marquee-track-reverse,
+  .pluto-caret-blink,
+  .pluto-stage-progress {
     animation: none;
   }
 }

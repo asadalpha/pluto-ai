@@ -39,6 +39,24 @@ export function EcosystemCatalogClient({
           aria-label="Ecosystem actions"
           className="flex items-center gap-5 font-mono text-[11px] uppercase tracking-[0.08em]"
         >
+          <Link
+            href="/compile"
+            className="hidden text-[#737373] hover:text-[#F5F5F5] transition-colors sm:inline"
+          >
+            Compile
+          </Link>
+          <Link
+            href="/audit"
+            className="hidden text-[#737373] hover:text-[#F5F5F5] transition-colors sm:inline"
+          >
+            Audit
+          </Link>
+          <Link
+            href="/evals"
+            className="hidden text-[#737373] hover:text-[#F5F5F5] transition-colors sm:inline"
+          >
+            Evals
+          </Link>
           <button
             type="button"
             onClick={() => setSearchOpen(true)}

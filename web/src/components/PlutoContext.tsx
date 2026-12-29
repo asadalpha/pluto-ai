@@ -16,7 +16,7 @@ import {
   type SkillSummary,
 } from "@/lib/types";
 
-export type ConnectTab = "cli" | "agents" | "mcp";
+export type ConnectTab = "cli" | "agents" | "mcp" | "hooks";
 
 interface PlutoContextValue {
   skills: SkillSummary[];

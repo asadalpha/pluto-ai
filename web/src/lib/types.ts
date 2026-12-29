@@ -75,6 +75,9 @@ export const CATEGORY_CONFIGS: readonly CategoryConfig[] = [
 export const DEFAULT_GITHUB_REPO =
   process.env.NEXT_PUBLIC_PLUTO_REPO ?? "asadalpha/pluto-ai";
 
+export const DEFAULT_MCP_URL =
+  process.env.NEXT_PUBLIC_PLUTO_MCP_URL ?? "https://mcp.plutoapp.workers.dev/mcp";
+
 export interface SkillMetadata {
   author?: string;
   version?: string;

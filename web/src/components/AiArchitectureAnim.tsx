@@ -76,6 +76,11 @@ const STAGES: readonly StageSpec[] = [
   },
 ] as const;
 
+const MODULE_X = [24, 212, 400, 588, 776] as const;
+const MORPH_STYLE = {
+  transition: "all 420ms cubic-bezier(0.22, 1, 0.36, 1)",
+} as const;
+
 function subscribeReducedMotion(cb: () => void) {
   const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
   mq.addEventListener("change", cb);
@@ -87,7 +92,13 @@ function readReducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-export function AiArchitectureAnim() {
+export function AiArchitectureAnim({
+  controlledStage = null,
+  onSelectStage,
+}: {
+  controlledStage?: number | null;
+  onSelectStage?: (stageIndex: number) => void;
+} = {}) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const reducedMotion = useSyncExternalStore(
     subscribeReducedMotion,
@@ -95,10 +106,15 @@ export function AiArchitectureAnim() {
     () => false
   );
 
-  const [activeStage, setActiveStage] = useState<number>(2);
+  const isScrollControlled = controlledStage !== null && controlledStage !== undefined;
+  const [internalStage, setInternalStage] = useState<number>(2);
   const [isPlaying, setIsPlaying] = useState<boolean>(true);
   const [withSkills, setWithSkills] = useState<boolean>(true);
   const [isInView, setIsInView] = useState<boolean>(true);
+
+  const activeStage = isScrollControlled
+    ? Math.max(0, Math.min(STAGES.length - 1, controlledStage))
+    : internalStage;
 
   useEffect(() => {
     const el = containerRef.current;
@@ -114,15 +130,41 @@ export function AiArchitectureAnim() {
   }, []);
 
   useEffect(() => {
-    if (!isPlaying || reducedMotion || !isInView) return;
+    if (isScrollControlled || !isPlaying || reducedMotion || !isInView) return;
     const id = window.setInterval(() => {
-      setActiveStage((prev) => (prev + 1) % STAGES.length);
+      setInternalStage((prev) => (prev + 1) % STAGES.length);
     }, 3200);
     return () => window.clearInterval(id);
-  }, [isInView, isPlaying, reducedMotion]);
+  }, [isInView, isPlaying, isScrollControlled, reducedMotion]);
 
   const current = STAGES[activeStage];
-  const animatePaths = isPlaying && !reducedMotion && isInView;
+  const animatePaths = (isScrollControlled || isPlaying) && !reducedMotion && isInView;
+  const activeX = MODULE_X[activeStage];
+
+  const selectStage = (idx: number) => {
+    if (isScrollControlled && onSelectStage) {
+      onSelectStage(idx);
+      return;
+    }
+    setIsPlaying(false);
+    setInternalStage(idx);
+  };
+
+  const handleStageKeyDown = (
+    e: React.KeyboardEvent<Element>,
+    idx: number
+  ) => {
+    if (e.key === "ArrowRight") {
+      e.preventDefault();
+      selectStage((idx + 1) % STAGES.length);
+    } else if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      selectStage((idx - 1 + STAGES.length) % STAGES.length);
+    } else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      selectStage(idx);
+    }
+  };
 
   const boxStroke = (idx: number) =>
     activeStage === idx ? "#F5F5F5" : "rgba(255,255,255,0.14)";
@@ -140,10 +182,13 @@ export function AiArchitectureAnim() {
     >
       {/* Top control bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] px-5 py-3.5">
-        <div className="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.08em]">
-          <span className="text-[#F5F5F5]">How AI Agents Work</span>
-          <span className="text-[#333333]">·</span>
-          <span className="text-[#737373]">Vector Pipeline</span>
+        <div className="flex items-center gap-2.5 text-[13px] text-[#E5E5E5]">
+          <span
+            className={`inline-block h-1.5 w-1.5 rounded-full bg-[#F5F5F5] ${
+              animatePaths ? "pluto-vector-pulse" : ""
+            }`}
+          />
+          <span>How AI Agents Work</span>
         </div>
 
         <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] uppercase tracking-[0.07em]">
@@ -176,14 +221,16 @@ export function AiArchitectureAnim() {
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setIsPlaying((p) => !p)}
-            aria-label={isPlaying ? "Pause animation" : "Play animation"}
-            className="cursor-pointer rounded-[2px] border border-white/[0.1] px-2.5 py-1 text-[#8E8E8E] transition-colors hover:border-white/30 hover:text-[#F5F5F5]"
-          >
-            {isPlaying && !reducedMotion ? "Pause" : "Play"}
-          </button>
+          {!isScrollControlled && (
+            <button
+              type="button"
+              onClick={() => setIsPlaying((p) => !p)}
+              aria-label={isPlaying ? "Pause animation" : "Play animation"}
+              className="cursor-pointer rounded-[2px] border border-white/[0.1] px-2.5 py-1 text-[#8E8E8E] transition-colors hover:border-white/30 hover:text-[#F5F5F5]"
+            >
+              {isPlaying && !reducedMotion ? "Pause" : "Play"}
+            </button>
+          )}
         </div>
       </div>
 
@@ -237,12 +284,27 @@ export function AiArchitectureAnim() {
             fill="url(#pluto-blueprint-grid)"
           />
 
-          {/* Connectors between modules 1 -> 2 -> 3 -> 4 -> 5 */}
+          {/* Sliding precision corner reticles around the active module */}
+          <g
+            style={{
+              transform: `translate3d(${activeX}px, 36px, 0)`,
+              transition: "transform 420ms cubic-bezier(0.22, 1, 0.36, 1)",
+            }}
+            pointerEvents="none"
+          >
+            <path d="M -5 10 L -5 -5 L 10 -5" fill="none" stroke="#FFFFFF" strokeWidth="1.25" />
+            <path d="M 150 -5 L 165 -5 L 165 10" fill="none" stroke="#FFFFFF" strokeWidth="1.25" />
+            <path d="M -5 166 L -5 181 L 10 181" fill="none" stroke="#FFFFFF" strokeWidth="1.25" />
+            <path d="M 150 181 L 165 181 L 165 166" fill="none" stroke="#FFFFFF" strokeWidth="1.25" />
+          </g>
+
+          {/* Connectors between modules 1 -> 2 -> 3 -> 4 -> 5 + live traveling packets */}
           {[0, 1, 2, 3].map((edgeIdx) => {
             const x1 = 184 + edgeIdx * 188;
             const x2 = 210 + edgeIdx * 188;
             const isActiveEdge =
               activeStage === edgeIdx || activeStage === edgeIdx + 1;
+            const edgePath = `M ${x1} 124 L ${x2} 124`;
             return (
               <g key={edgeIdx}>
                 <line
@@ -259,16 +321,30 @@ export function AiArchitectureAnim() {
                   }
                 />
                 {animatePaths && (
-                  <line
-                    x1={x1}
-                    y1={124}
-                    x2={x2}
-                    y2={124}
-                    stroke="#FFFFFF"
-                    strokeWidth={1.6}
-                    className="pluto-vector-stream"
-                    opacity={isActiveEdge ? 0.95 : 0.3}
-                  />
+                  <>
+                    <line
+                      x1={x1}
+                      y1={124}
+                      x2={x2}
+                      y2={124}
+                      stroke="#FFFFFF"
+                      strokeWidth={1.6}
+                      className="pluto-vector-stream"
+                      opacity={isActiveEdge ? 0.95 : 0.25}
+                    />
+                    <circle
+                      r={isActiveEdge ? 2.4 : 1.6}
+                      fill="#FFFFFF"
+                      opacity={isActiveEdge ? 0.95 : 0.45}
+                    >
+                      <animateMotion
+                        dur={withSkills ? "1.1s" : "2.1s"}
+                        begin={`${edgeIdx * 0.24}s`}
+                        repeatCount="indefinite"
+                        path={edgePath}
+                      />
+                    </circle>
+                  </>
                 )}
               </g>
             );
@@ -279,7 +355,7 @@ export function AiArchitectureAnim() {
             d="M 856 212 L 856 254 Q 856 266 844 266 L 304 266 Q 292 266 292 254 L 292 216"
             fill="none"
             stroke={
-              activeStage === 4 ? "rgba(245,245,245,0.75)" : "rgba(255,255,255,0.14)"
+              activeStage === 4 ? "rgba(245,245,245,0.8)" : "rgba(255,255,255,0.14)"
             }
             strokeWidth={1}
             markerEnd={
@@ -287,14 +363,27 @@ export function AiArchitectureAnim() {
             }
           />
           {animatePaths && (
-            <path
-              d="M 856 212 L 856 254 Q 856 266 844 266 L 304 266 Q 292 266 292 254 L 292 216"
-              fill="none"
-              stroke="#FFFFFF"
-              strokeWidth={1.3}
-              className="pluto-vector-stream-reverse"
-              opacity={activeStage === 4 ? 0.9 : 0.25}
-            />
+            <>
+              <path
+                d="M 856 212 L 856 254 Q 856 266 844 266 L 304 266 Q 292 266 292 254 L 292 216"
+                fill="none"
+                stroke="#FFFFFF"
+                strokeWidth={1.3}
+                className="pluto-vector-stream-reverse"
+                opacity={activeStage === 4 ? 0.9 : 0.25}
+              />
+              <circle
+                r={activeStage === 4 ? 2.5 : 1.7}
+                fill="#FFFFFF"
+                opacity={withSkills ? 0.9 : 0.4}
+              >
+                <animateMotion
+                  dur={withSkills ? "2.6s" : "4.2s"}
+                  repeatCount="indefinite"
+                  path="M 856 212 L 856 254 Q 856 266 844 266 L 304 266 Q 292 266 292 254 L 292 216"
+                />
+              </circle>
+            </>
           )}
           <rect x="466" y="256" width="216" height="18" fill="#080808" />
           <text
@@ -315,17 +404,8 @@ export function AiArchitectureAnim() {
             tabIndex={0}
             aria-label="Stage 01 Tokenize"
             className="cursor-pointer focus:outline-none"
-            onClick={() => {
-              setIsPlaying(false);
-              setActiveStage(0);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                setIsPlaying(false);
-                setActiveStage(0);
-              }
-            }}
+            onClick={() => selectStage(0)}
+            onKeyDown={(e) => handleStageKeyDown(e, 0)}
           >
             <rect
               x="24"
@@ -336,6 +416,7 @@ export function AiArchitectureAnim() {
               fill={boxFill(0)}
               stroke={boxStroke(0)}
               strokeWidth={activeStage === 0 ? 1.4 : 1}
+              style={MORPH_STYLE}
             />
             <text
               x="38"
@@ -347,6 +428,7 @@ export function AiArchitectureAnim() {
             >
               01 · TOKENIZE
             </text>
+
             {/* Token chips */}
             <rect x="38" y="74" width="38" height="18" rx="1" fill="#171717" stroke="rgba(255,255,255,0.22)" />
             <text x="57" y="86" textAnchor="middle" fill="#E5E5E5" fontSize="9" fontFamily="var(--font-geist-mono), monospace">fix</text>
@@ -355,12 +437,10 @@ export function AiArchitectureAnim() {
             <rect x="132" y="74" width="38" height="18" rx="1" fill="#171717" stroke="rgba(255,255,255,0.22)" />
             <text x="151" y="86" textAnchor="middle" fill="#E5E5E5" fontSize="9" fontFamily="var(--font-geist-mono), monospace">api</text>
 
-            {/* Downward projection vectors */}
             <line x1="57" y1="92" x2="57" y2="112" stroke="rgba(255,255,255,0.25)" strokeDasharray="2 2" />
             <line x1="104" y1="92" x2="104" y2="112" stroke="rgba(255,255,255,0.25)" strokeDasharray="2 2" />
             <line x1="151" y1="92" x2="151" y2="112" stroke="rgba(255,255,255,0.25)" strokeDasharray="2 2" />
 
-            {/* Embedding lattice matrix */}
             {[0, 1, 2].map((row) =>
               [0, 1, 2, 3, 4, 5].map((col) => {
                 const activeDot = (row + col) % 3 === 0;
@@ -384,6 +464,7 @@ export function AiArchitectureAnim() {
                         ? "pluto-vector-pulse"
                         : undefined
                     }
+                    style={MORPH_STYLE}
                   />
                 );
               })
@@ -405,17 +486,8 @@ export function AiArchitectureAnim() {
             tabIndex={0}
             aria-label="Stage 02 Context Window"
             className="cursor-pointer focus:outline-none"
-            onClick={() => {
-              setIsPlaying(false);
-              setActiveStage(1);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                setIsPlaying(false);
-                setActiveStage(1);
-              }
-            }}
+            onClick={() => selectStage(1)}
+            onKeyDown={(e) => handleStageKeyDown(e, 1)}
           >
             <rect
               x="212"
@@ -426,6 +498,7 @@ export function AiArchitectureAnim() {
               fill={boxFill(1)}
               stroke={boxStroke(1)}
               strokeWidth={activeStage === 1 ? 1.4 : 1}
+              style={MORPH_STYLE}
             />
             <text
               x="226"
@@ -438,7 +511,6 @@ export function AiArchitectureAnim() {
               02 · CONTEXT
             </text>
 
-            {/* Context window frame */}
             <rect
               x="228"
               y="74"
@@ -448,39 +520,65 @@ export function AiArchitectureAnim() {
               fill="#070707"
               stroke="rgba(255,255,255,0.2)"
             />
-            {/* System bar */}
             <rect x="234" y="80" width="116" height="12" fill="#2A2A2A" />
             <text x="239" y="89" fill="#B5B5B5" fontSize="8" fontFamily="var(--font-geist-mono), monospace">SYSTEM</text>
 
-            {withSkills ? (
-              <>
-                <rect x="234" y="96" width="116" height="11" fill="#E5E5E5" />
-                <text x="239" y="104" fill="#080808" fontSize="8" fontFamily="var(--font-geist-mono), monospace">YAML (~50 TOK)</text>
-                <rect x="234" y="111" width="84" height="12" fill="#404040" />
-                <text x="239" y="120" fill="#D4D4D4" fontSize="8" fontFamily="var(--font-geist-mono), monospace">PROMPT + CODE</text>
-                <rect
-                  x="234"
-                  y="128"
-                  width="116"
-                  height="34"
-                  fill="none"
-                  stroke="rgba(255,255,255,0.12)"
-                  strokeDasharray="3 3"
-                />
-                <text x="292" y="148" textAnchor="middle" fill="#666666" fontSize="8" fontFamily="var(--font-geist-mono), monospace">
-                  68% HEADROOM
-                </text>
-              </>
-            ) : (
-              <>
-                <rect x="234" y="95" width="116" height="22" fill="#525252" />
-                <text x="239" y="109" fill="#F5F5F5" fontSize="8" fontFamily="var(--font-geist-mono), monospace">10K STATIC RULES</text>
-                <rect x="234" y="120" width="116" height="22" fill="#3A3A3A" />
-                <text x="239" y="134" fill="#B5B5B5" fontSize="8" fontFamily="var(--font-geist-mono), monospace">OLD CHAT NOISE</text>
-                <rect x="234" y="145" width="116" height="17" fill="#242424" />
-                <text x="239" y="156" fill="#7A7A7A" fontSize="8" fontFamily="var(--font-geist-mono), monospace">CRUSHED PROMPT</text>
-              </>
-            )}
+            <rect
+              x="234"
+              y={withSkills ? 96 : 95}
+              width="116"
+              height={withSkills ? 11 : 22}
+              fill={withSkills ? "#E5E5E5" : "#525252"}
+              style={MORPH_STYLE}
+            />
+            <text
+              x="239"
+              y={withSkills ? 104 : 109}
+              fill={withSkills ? "#080808" : "#F5F5F5"}
+              fontSize="8"
+              fontFamily="var(--font-geist-mono), monospace"
+            >
+              {withSkills ? "YAML (~50 TOK)" : "10K STATIC RULES"}
+            </text>
+
+            <rect
+              x="234"
+              y={withSkills ? 111 : 120}
+              width={withSkills ? 84 : 116}
+              height={withSkills ? 12 : 22}
+              fill={withSkills ? "#404040" : "#3A3A3A"}
+              style={MORPH_STYLE}
+            />
+            <text
+              x="239"
+              y={withSkills ? 120 : 134}
+              fill={withSkills ? "#D4D4D4" : "#B5B5B5"}
+              fontSize="8"
+              fontFamily="var(--font-geist-mono), monospace"
+            >
+              {withSkills ? "PROMPT + CODE" : "OLD CHAT NOISE"}
+            </text>
+
+            <rect
+              x="234"
+              y={withSkills ? 128 : 145}
+              width="116"
+              height={withSkills ? 34 : 17}
+              fill={withSkills ? "transparent" : "#242424"}
+              stroke={withSkills ? "rgba(255,255,255,0.12)" : "transparent"}
+              strokeDasharray="3 3"
+              style={MORPH_STYLE}
+            />
+            <text
+              x={withSkills ? 292 : 239}
+              y={withSkills ? 148 : 156}
+              textAnchor={withSkills ? "middle" : "start"}
+              fill={withSkills ? "#666666" : "#7A7A7A"}
+              fontSize="8"
+              fontFamily="var(--font-geist-mono), monospace"
+            >
+              {withSkills ? "68% HEADROOM" : "CRUSHED PROMPT"}
+            </text>
 
             <text
               x="226"
@@ -499,17 +597,8 @@ export function AiArchitectureAnim() {
             tabIndex={0}
             aria-label="Stage 03 Attention and Skill Router"
             className="cursor-pointer focus:outline-none"
-            onClick={() => {
-              setIsPlaying(false);
-              setActiveStage(2);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                setIsPlaying(false);
-                setActiveStage(2);
-              }
-            }}
+            onClick={() => selectStage(2)}
+            onKeyDown={(e) => handleStageKeyDown(e, 2)}
           >
             <rect
               x="400"
@@ -520,6 +609,7 @@ export function AiArchitectureAnim() {
               fill={boxFill(2)}
               stroke={boxStroke(2)}
               strokeWidth={activeStage === 2 ? 1.4 : 1}
+              style={MORPH_STYLE}
             />
             <text
               x="414"
@@ -532,7 +622,6 @@ export function AiArchitectureAnim() {
               03 · ATTENTION
             </text>
 
-            {/* Attention graph nodes & arcs */}
             <circle cx="426" cy="92" r="4" fill="#F5F5F5" />
             <circle cx="426" cy="124" r="4" fill="#8A8A8A" />
             <circle cx="426" cy="156" r="4" fill="#525252" />
@@ -542,6 +631,7 @@ export function AiArchitectureAnim() {
               fill="none"
               stroke={withSkills ? "#F5F5F5" : "#525252"}
               strokeWidth={withSkills ? 1.6 : 1}
+              style={MORPH_STYLE}
             />
             <path
               d="M 430 124 C 464 124, 464 118, 496 118"
@@ -557,16 +647,24 @@ export function AiArchitectureAnim() {
             />
 
             {animatePaths && withSkills && (
-              <path
-                d="M 430 92 C 470 92, 464 114, 496 114"
-                fill="none"
-                stroke="#FFFFFF"
-                strokeWidth={2}
-                className="pluto-vector-stream"
-              />
+              <>
+                <path
+                  d="M 430 92 C 470 92, 464 114, 496 114"
+                  fill="none"
+                  stroke="#FFFFFF"
+                  strokeWidth={2}
+                  className="pluto-vector-stream"
+                />
+                <circle r="2.2" fill="#FFFFFF">
+                  <animateMotion
+                    dur="1.15s"
+                    repeatCount="indefinite"
+                    path="M 430 92 C 470 92, 464 114, 496 114"
+                  />
+                </circle>
+              </>
             )}
 
-            {/* Loaded SKILL.md block vs fallback */}
             <rect
               x="496"
               y="98"
@@ -575,6 +673,7 @@ export function AiArchitectureAnim() {
               rx="1"
               fill={withSkills ? "#FFFFFF" : "#181818"}
               stroke={withSkills ? "#FFFFFF" : "rgba(255,255,255,0.16)"}
+              style={MORPH_STYLE}
             />
             <text
               x="522"
@@ -635,17 +734,8 @@ export function AiArchitectureAnim() {
             tabIndex={0}
             aria-label="Stage 04 Next-Token Prediction"
             className="cursor-pointer focus:outline-none"
-            onClick={() => {
-              setIsPlaying(false);
-              setActiveStage(3);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                setIsPlaying(false);
-                setActiveStage(3);
-              }
-            }}
+            onClick={() => selectStage(3)}
+            onKeyDown={(e) => handleStageKeyDown(e, 3)}
           >
             <rect
               x="588"
@@ -656,6 +746,7 @@ export function AiArchitectureAnim() {
               fill={boxFill(3)}
               stroke={boxStroke(3)}
               strokeWidth={activeStage === 3 ? 1.4 : 1}
+              style={MORPH_STYLE}
             />
             <text
               x="602"
@@ -668,21 +759,32 @@ export function AiArchitectureAnim() {
               04 · PREDICT
             </text>
 
-            {/* Probability distribution bars */}
-            {(withSkills
-              ? [
-                  { lbl: "argon2", w: 68, pct: ".84", hi: true },
-                  { lbl: "bcrypt", w: 26, pct: ".12", hi: false },
-                  { lbl: "sha256", w: 10, pct: ".03", hi: false },
-                  { lbl: "plain", w: 4, pct: ".01", hi: false },
-                ]
-              : [
-                  { lbl: "bcrypt", w: 44, pct: ".34", hi: true },
-                  { lbl: "sha256", w: 40, pct: ".31", hi: false },
-                  { lbl: "md5", w: 28, pct: ".22", hi: false },
-                  { lbl: "argon2", w: 18, pct: ".13", hi: false },
-                ]
-            ).map((bar, bi) => (
+            {[
+              {
+                lbl: "argon2",
+                w: withSkills ? 68 : 18,
+                pct: withSkills ? ".84" : ".13",
+                hi: withSkills,
+              },
+              {
+                lbl: "bcrypt",
+                w: withSkills ? 26 : 44,
+                pct: withSkills ? ".12" : ".34",
+                hi: !withSkills,
+              },
+              {
+                lbl: "sha256",
+                w: withSkills ? 10 : 40,
+                pct: withSkills ? ".03" : ".31",
+                hi: false,
+              },
+              {
+                lbl: "legacy",
+                w: withSkills ? 4 : 28,
+                pct: withSkills ? ".01" : ".22",
+                hi: false,
+              },
+            ].map((bar, bi) => (
               <g key={bar.lbl}>
                 <text
                   x="602"
@@ -705,6 +807,7 @@ export function AiArchitectureAnim() {
                       ? "pluto-vector-pulse"
                       : undefined
                   }
+                  style={MORPH_STYLE}
                 />
                 <text
                   x="736"
@@ -736,17 +839,8 @@ export function AiArchitectureAnim() {
             tabIndex={0}
             aria-label="Stage 05 Verify and Tools"
             className="cursor-pointer focus:outline-none"
-            onClick={() => {
-              setIsPlaying(false);
-              setActiveStage(4);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                setIsPlaying(false);
-                setActiveStage(4);
-              }
-            }}
+            onClick={() => selectStage(4)}
+            onKeyDown={(e) => handleStageKeyDown(e, 4)}
           >
             <rect
               x="776"
@@ -757,6 +851,7 @@ export function AiArchitectureAnim() {
               fill={boxFill(4)}
               stroke={boxStroke(4)}
               strokeWidth={activeStage === 4 ? 1.4 : 1}
+              style={MORPH_STYLE}
             />
             <text
               x="790"
@@ -769,7 +864,6 @@ export function AiArchitectureAnim() {
               05 · VERIFY
             </text>
 
-            {/* Terminal / MCP check box */}
             <rect
               x="792"
               y="74"
@@ -805,6 +899,7 @@ export function AiArchitectureAnim() {
               rx="1"
               fill={withSkills ? "#FFFFFF" : "#181818"}
               stroke={withSkills ? "#FFFFFF" : "rgba(255,255,255,0.16)"}
+              style={MORPH_STYLE}
             />
             <text
               x="856"
@@ -831,8 +926,18 @@ export function AiArchitectureAnim() {
         </svg>
       </div>
 
+      {/* Auto-advance stage progress bar (hidden when scroll-scrubbed) */}
+      <div className="relative h-px w-full bg-white/[0.08]">
+        {!isScrollControlled && animatePaths && (
+          <div
+            key={`${activeStage}-${withSkills}`}
+            className="pluto-stage-progress absolute inset-y-0 left-0 w-full bg-[#F5F5F5]/65"
+          />
+        )}
+      </div>
+
       {/* Interactive stage stepper & explanation strip */}
-      <div className="border-t border-white/[0.08] bg-[#0A0A0A] px-5 py-4">
+      <div className="bg-[#0A0A0A] px-5 py-4">
         <div
           role="tablist"
           aria-label="Pipeline stages"
@@ -846,34 +951,27 @@ export function AiArchitectureAnim() {
                 type="button"
                 role="tab"
                 aria-selected={active}
-                onClick={() => {
-                  setIsPlaying(false);
-                  setActiveStage(stage.id);
-                }}
-                className={`cursor-pointer rounded-[2px] border px-2.5 py-1 transition-colors ${
+                onClick={() => selectStage(stage.id)}
+                onKeyDown={(e) => handleStageKeyDown(e, stage.id)}
+                className={`cursor-pointer rounded-[2px] border px-2.5 py-1 transition-all duration-200 ${
                   active
                     ? "border-white bg-[#FFFFFF] font-medium text-[#080808]"
                     : "border-white/[0.08] text-[#737373] hover:border-white/25 hover:text-[#F5F5F5]"
                 }`}
               >
-                {stage.code} · {stage.label}
+                {stage.label}
               </button>
             );
           })}
         </div>
 
-        <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
-          <div className="max-w-2xl">
-            <h3 className="text-[15px] font-medium text-[#F5F5F5]">
-              {current.headline}
-            </h3>
-            <p className="mt-1 text-[13.5px] leading-[1.6] text-[#9A9A9A]">
-              {withSkills ? current.withSkillsText : current.rawPromptText}
-            </p>
-          </div>
-          <span className="shrink-0 font-mono text-[10.5px] uppercase tracking-[0.08em] text-[#737373]">
-            {withSkills ? current.metricWithSkills : current.metricRawPrompt}
-          </span>
+        <div className="mt-4 max-w-2xl">
+          <h3 className="text-[15px] font-medium text-[#F5F5F5]">
+            {current.headline}
+          </h3>
+          <p className="mt-1 text-[13.5px] leading-[1.6] text-[#9A9A9A]">
+            {withSkills ? current.withSkillsText : current.rawPromptText}
+          </p>
         </div>
       </div>
     </div>

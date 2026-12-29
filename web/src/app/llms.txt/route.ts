@@ -53,6 +53,19 @@ export async function GET(request: Request) {
     lines.push("");
   }
 
+  lines.push(
+    "## Context Compiler, Verification & Security",
+    `- Security & Skill Supply-Chain Audit UI: ${origin}/audit`,
+    `- Context Compiler & Rule Sync UI: ${origin}/compile`,
+    `- Evals, Trigger Routing & Diff Gate UI: ${origin}/evals`,
+    `- Monochrome Audit SVG Badge: GET ${origin}/api/badge?target=<owner/repo|https://url>`,
+    `- POST ${origin}/api/audit (JSON: { mode: "url" | "repo" | "code", target?, content? })`,
+    `- POST ${origin}/api/compile (JSON: { projectName?, instructionsMarkdown?, skills?, targets? })`,
+    `- POST ${origin}/api/evals/verify (JSON: { diff })`,
+    `- MCP Tools: search_skills, get_skill, generate_agents_md, audit_url, audit_diff, get_skill_evals, compile_context`,
+    ""
+  );
+
   return new Response(lines.join("\n"), {
     status: 200,
     headers: {
