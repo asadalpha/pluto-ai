@@ -161,3 +161,11 @@ ${installBlock}
 export function buildClaudeMdPointer(): string {
   return "@AGENTS.md\n";
 }
+
+export async function copyToClipboard(text: string): Promise<boolean> {
+  if (typeof navigator === "undefined" || !navigator.clipboard) return false;
+  return navigator.clipboard.writeText(text).then(
+    () => true,
+    () => false
+  );
+}

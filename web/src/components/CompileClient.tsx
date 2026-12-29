@@ -8,7 +8,7 @@ import {
   type ContextTargetId,
 } from "@pluto/context/core";
 import { usePluto } from "@/components/PlutoContext";
-import { CATEGORY_CONFIGS } from "@/lib/types";
+import { CATEGORY_CONFIGS, copyToClipboard } from "@/lib/types";
 
 const BLOATED_SAMPLE_MD = [
   "# Engineering Instructions",
@@ -90,12 +90,9 @@ export function CompileClient() {
         report.compiledFiles[0];
 
   async function copyContent(key: string, value: string) {
-    try {
-      await navigator.clipboard.writeText(value);
+    if (await copyToClipboard(value)) {
       setCopiedKey(key);
       setTimeout(() => setCopiedKey(null), 1500);
-    } catch {
-      // Clipboard blocked
     }
   }
 

@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import type { AuditFinding, AuditReport } from "@pluto/audit/core";
 import { usePluto } from "@/components/PlutoContext";
+import { copyToClipboard } from "@/lib/types";
 
 type AuditMode = "url" | "repo" | "code";
 
@@ -162,12 +164,9 @@ export function AuditClient({ initialTarget = "" }: { initialTarget?: string }) 
   }
 
   async function copyText(id: string, text: string) {
-    try {
-      await navigator.clipboard.writeText(text);
+    if (await copyToClipboard(text)) {
       setCopiedId(id);
       setTimeout(() => setCopiedId(null), 1500);
-    } catch {
-      // Clipboard blocked
     }
   }
 
@@ -516,11 +515,12 @@ export function AuditClient({ initialTarget = "" }: { initialTarget?: string }) 
             {report.mode === "url" || report.mode === "github" ? (
               <div className="flex flex-col gap-3 border border-white/[0.08] bg-[#0A0A0A] p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-3">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
+                  <Image
                     src={`/api/badge?target=${encodeURIComponent(report.target)}`}
                     alt={`Pluto Audit badge for ${report.target}`}
+                    width={164}
                     height={20}
+                    unoptimized
                     className="h-5 w-auto"
                   />
                   <span className="font-mono text-[11px] text-[#737373]">

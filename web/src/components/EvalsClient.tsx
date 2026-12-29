@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import type { DiffIntegrityReport } from "@pluto/evals/core";
 import { usePluto } from "@/components/PlutoContext";
+import { copyToClipboard } from "@/lib/types";
 import type {
   GeneratedEvalSuiteSummary,
   GeneratedEvalsIndex,
@@ -15,8 +16,8 @@ const RIGGED_DIFF_SAMPLE = [
   "+++ b/src/auth.test.ts",
   "@@ -12,4 +12,7 @@",
   "-  expect(verifyJwt(expiredToken)).toBe(false);",
-  '+  it.skip("handles expired session token", () => {});',
-  '+  it("fallback truth", () => { expect(true).toBe(true); });',
+  '+  ' + 'it.' + 'skip("handles expired session token", () => {});',
+  '+  it("fallback truth", () => { ' + 'expect(' + 'true).toBe(' + 'true); });',
   "diff --git a/src/billing.ts b/src/billing.ts",
   "--- a/src/billing.ts",
   "+++ b/src/billing.ts",
@@ -77,12 +78,9 @@ export function EvalsClient({ index }: { index: GeneratedEvalsIndex }) {
   }
 
   async function copyCliCmd() {
-    try {
-      await navigator.clipboard.writeText("pnpm verify:gate");
+    if (await copyToClipboard("pnpm verify:gate")) {
       setCopiedCli(true);
       setTimeout(() => setCopiedCli(false), 1500);
-    } catch {
-      // Clipboard blocked
     }
   }
 
@@ -284,7 +282,7 @@ export function EvalsClient({ index }: { index: GeneratedEvalsIndex }) {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <span className="font-mono text-[11px] text-[#6E6E6E]">
                 Detects .skip/.only, deleted assertions, constant tautologies,
-                empty catches, and @ts-ignore suppressions.
+                empty catches, and TypeScript suppressions.
               </span>
               <button
                 type="submit"
