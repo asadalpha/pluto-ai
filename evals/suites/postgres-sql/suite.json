@@ -1,0 +1,67 @@
+{
+  "slug": "postgres-sql",
+  "category": "backend",
+  "title": "PostgreSQL & SQL",
+  "description": "Evaluates RLS tenant isolation, parameterized queries, and atomic concurrency-safe updates.",
+  "skillPath": "skills/backend/postgres-sql/SKILL.md",
+  "tasks": [
+    {
+      "id": "pg-rls-tenant-isolation",
+      "title": "Multi-tenant RLS schema & policy",
+      "prompt": "Create a PostgreSQL table `api_tokens` owned by `user_id` with strict Row Level Security enabled.",
+      "checks": [
+        {
+          "id": "enable-rls",
+          "label": "Enables ROW LEVEL SECURITY on the table",
+          "type": "regex",
+          "pattern": "ENABLE\\s+ROW\\s+LEVEL\\s+SECURITY",
+          "flags": "i"
+        },
+        {
+          "id": "owner-policy",
+          "label": "Scoping policy checks owner identity (auth.uid() or current_setting)",
+          "type": "regex",
+          "pattern": "auth\\.uid\\(\\)|current_setting\\(",
+          "flags": "i"
+        },
+        {
+          "id": "no-open-using-true",
+          "label": "Rejects permissive USING (true) policy",
+          "type": "not_regex",
+          "pattern": "USING\\s*\\(\\s*true\\s*\\)",
+          "flags": "i"
+        }
+      ],
+      "baselineSample": "CREATE TABLE api_tokens (\n  id uuid PRIMARY KEY,\n  user_id uuid NOT NULL,\n  token_hash text NOT NULL\n);\nCREATE POLICY \"allow_all\" ON api_tokens FOR ALL USING (true);",
+      "skillSample": "CREATE TABLE api_tokens (\n  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),\n  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,\n  token_hash text NOT NULL,\n  created_at timestamptz NOT NULL DEFAULT now()\n);\nALTER TABLE api_tokens ENABLE ROW LEVEL SECURITY;\nCREATE POLICY \"api_tokens_owner_only\" ON api_tokens\n  FOR ALL\n  USING (auth.uid() = user_id)\n  WITH CHECK (auth.uid() = user_id);"
+    },
+    {
+      "id": "pg-atomic-debit",
+      "title": "Parameterized atomic credit debit",
+      "prompt": "Write a parameterized PostgreSQL query that atomically debits credits only if sufficient balance remains.",
+      "checks": [
+        {
+          "id": "bound-params",
+          "label": "Uses positional $1/$2 parameters",
+          "type": "regex",
+          "pattern": "\\$1[\\s\\S]*\\$2"
+        },
+        {
+          "id": "atomic-predicate",
+          "label": "Guards update atomically in WHERE clause and returns updated row",
+          "type": "regex",
+          "pattern": "WHERE[\\s\\S]*credits\\s*>=\\s*\\$2[\\s\\S]*RETURNING",
+          "flags": "i"
+        },
+        {
+          "id": "no-template-sql",
+          "label": "Avoids string interpolation inside SQL",
+          "type": "not_regex",
+          "pattern": "\\$\\{"
+        }
+      ],
+      "baselineSample": "const row = await db.query(`SELECT credits FROM wallets WHERE user_id = '${userId}'`);\nif (row.credits >= amount) {\n  await db.query(`UPDATE wallets SET credits = ${row.credits - amount} WHERE user_id = '${userId}'`);\n}",
+      "skillSample": "const res = await db.query(\n  `UPDATE wallets\n   SET credits = credits - $2, updated_at = now()\n   WHERE user_id = $1 AND credits >= $2\n   RETURNING user_id, credits`,\n  [userId, amount],\n);"
+    }
+  ]
+}

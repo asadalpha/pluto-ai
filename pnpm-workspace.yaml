@@ -2,6 +2,7 @@ packages:
   - "web"
   - "mcp"
   - "workers/*"
+  - "packages/*"
 
 allowBuilds:
   core-js-pure: false

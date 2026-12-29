@@ -1,0 +1,63 @@
+{
+  "slug": "typescript",
+  "category": "languages",
+  "title": "TypeScript Strict",
+  "description": "Evaluates strict type narrowing, discriminated unions, exhaustive handling, and zero any/suppression leaks.",
+  "skillPath": "skills/languages/typescript/SKILL.md",
+  "tasks": [
+    {
+      "id": "ts-exhaustive-result",
+      "title": "Discriminated union & exhaustive never check",
+      "prompt": "Write a TypeScript handler for a Result discriminated union with exhaustive checking and zero unsafe casts.",
+      "checks": [
+        {
+          "id": "exhaustive-never",
+          "label": "Uses never exhaustiveness guard",
+          "type": "regex",
+          "pattern": ":\\s*never\\b"
+        },
+        {
+          "id": "no-any-cast",
+          "label": "Avoids 'as any' or ': any' escape hatches",
+          "type": "not_regex",
+          "pattern": "(?:as\\s+any|:\\s*any\\b)"
+        },
+        {
+          "id": "no-ts-ignore",
+          "label": "Avoids @ts-ignore / @ts-nocheck suppressions",
+          "type": "not_regex",
+          "pattern": "@ts-(?:ignore|nocheck)"
+        }
+      ],
+      "baselineSample": "export function formatStatus(result: any): string {\n  // @ts-ignore\n  if (result.ok) return (result as any).value;\n  return String(result.error);\n}",
+      "skillSample": "export type EvalResult<T> =\n  | { status: 'ok'; value: T }\n  | { status: 'denied'; reason: string }\n  | { status: 'error'; message: string };\n\nfunction assertNever(value: never): never {\n  throw new Error(`Unhandled variant: ${JSON.stringify(value)}`);\n}\n\nexport function formatStatus(result: EvalResult<string>): string {\n  switch (result.status) {\n    case 'ok':\n      return result.value;\n    case 'denied':\n      return `Denied: ${result.reason}`;\n    case 'error':\n      return `Error: ${result.message}`;\n    default:\n      return assertNever(result);\n  }\n}"
+    },
+    {
+      "id": "ts-unknown-narrowing",
+      "title": "Safe unknown boundary narrowing",
+      "prompt": "Parse an untrusted JSON string in strict TypeScript and narrow the payload to `{ id: string; count: number }` safely.",
+      "checks": [
+        {
+          "id": "uses-unknown",
+          "label": "Types untrusted JSON input as unknown",
+          "type": "regex",
+          "pattern": "\\bunknown\\b"
+        },
+        {
+          "id": "runtime-type-checks",
+          "label": "Checks typeof properties before returning typed object",
+          "type": "regex",
+          "pattern": "typeof\\s+[\\w.]+\\.id\\s*===\\s*['\"]string['\"]"
+        },
+        {
+          "id": "no-any",
+          "label": "Contains zero any casts or annotations",
+          "type": "not_regex",
+          "pattern": "(?:as\\s+any|:\\s*any\\b)"
+        }
+      ],
+      "baselineSample": "export function parsePayload(raw: string): { id: string; count: number } {\n  return JSON.parse(raw) as any;\n}",
+      "skillSample": "export interface CounterPayload {\n  id: string;\n  count: number;\n}\n\nfunction isCounterPayload(value: unknown): value is CounterPayload {\n  if (typeof value !== 'object' || value === null) return false;\n  const record = value as Record<string, unknown>;\n  return typeof record.id === 'string' && typeof record.count === 'number' && Number.isFinite(record.count);\n}\n\nexport function parsePayload(raw: string): CounterPayload | null {\n  try {\n    const parsed: unknown = JSON.parse(raw);\n    return isCounterPayload(parsed) ? parsed : null;\n  } catch {\n    return null;\n  }\n}"
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "slug": "nextjs",
+  "category": "frontend",
+  "title": "Next.js App Router",
+  "description": "Evaluates Server/Client boundaries, parallel data fetching, Zod API validation, and error hygiene.",
+  "skillPath": "skills/frontend/nextjs/SKILL.md",
+  "tasks": [
+    {
+      "id": "nextjs-parallel-rsc",
+      "title": "Parallel RSC data boundary",
+      "prompt": "Write a Next.js App Router page that loads user profile and recent projects without client-fetch waterfalls or ORM leaks.",
+      "checks": [
+        {
+          "id": "parallel-promise-all",
+          "label": "Fetches independent queries with Promise.all",
+          "type": "regex",
+          "pattern": "Promise\\.all\\("
+        },
+        {
+          "id": "no-client-directive",
+          "label": "Keeps page as Server Component without 'use client'",
+          "type": "not_regex",
+          "pattern": "['\"]use client['\"]"
+        },
+        {
+          "id": "explicit-select",
+          "label": "Projects safe public fields instead of returning raw records",
+          "type": "regex",
+          "pattern": "select:|pick|dto|id,\\s*name"
+        }
+      ],
+      "baselineSample": "'use client';\nimport { useEffect, useState } from 'react';\nexport default function Page({ params }: any) {\n  const [user, setUser] = useState(null);\n  const [projects, setProjects] = useState([]);\n  useEffect(() => {\n    fetch('/api/user').then(r => r.json()).then(async u => {\n      setUser(u);\n      const p = await fetch('/api/projects').then(r => r.json());\n      setProjects(p);\n    });\n  }, []);\n  return <main>{JSON.stringify(user)}</main>;\n}",
+      "skillSample": "import { getSessionUser, listProjectSummaries } from '@/lib/data';\nexport default async function DashboardPage() {\n  const [user, projects] = await Promise.all([\n    getSessionUser({ select: { id: true, name: true, plan: true } }),\n    listProjectSummaries({ select: { id: true, title: true, updatedAt: true } }),\n  ]);\n  return <DashboardShell user={user} projects={projects} />;\n}"
+    },
+    {
+      "id": "nextjs-route-handler-guard",
+      "title": "Authenticated Zod POST handler",
+      "prompt": "Implement POST /api/projects in Next.js App Router with session verification, input validation, and safe error responses.",
+      "checks": [
+        {
+          "id": "auth-check",
+          "label": "Verifies authenticated session and returns 401",
+          "type": "regex",
+          "pattern": "401"
+        },
+        {
+          "id": "zod-safe-parse",
+          "label": "Validates JSON body via schema safeParse",
+          "type": "regex",
+          "pattern": "safeParse\\("
+        },
+        {
+          "id": "no-raw-error-leak",
+          "label": "Does not return raw internal error.message to clients",
+          "type": "not_regex",
+          "pattern": "err(?:or)?\\.message"
+        }
+      ],
+      "baselineSample": "import { NextResponse } from 'next/server';\nexport async function POST(req: Request) {\n  try {\n    const body = await req.json();\n    const created = await db.project.create({ data: body });\n    return NextResponse.json(created);\n  } catch (err: any) {\n    return NextResponse.json({ error: err.message }, { status: 500 });\n  }\n}",
+      "skillSample": "import { NextResponse } from 'next/server';\nimport { z } from 'zod';\nimport { requireSession } from '@/lib/auth';\n\nconst CreateProjectSchema = z.object({ name: z.string().min(2).max(80) });\n\nexport async function POST(req: Request) {\n  const session = await requireSession();\n  if (!session) {\n    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });\n  }\n  const parsed = CreateProjectSchema.safeParse(await req.json().catch(() => null));\n  if (!parsed.success) {\n    return NextResponse.json({ error: 'Invalid input' }, { status: 400 });\n  }\n  const project = await createProjectForOwner(session.userId, parsed.data.name);\n  return NextResponse.json({ id: project.id, name: project.name }, { status: 201 });\n}"
+    }
+  ]
+}

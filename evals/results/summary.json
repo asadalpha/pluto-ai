@@ -1,0 +1,305 @@
+{
+  "generatedAt": "2026-12-28T08:39:37.479Z",
+  "mode": "offline-replay",
+  "suites": [
+    {
+      "slug": "auth-security",
+      "category": "backend",
+      "title": "Auth & Security",
+      "skillPath": "skills/backend/auth-security/SKILL.md",
+      "taskCount": 2,
+      "baselinePassRate": 0,
+      "skillPassRate": 100,
+      "liftPercentagePoints": 100,
+      "baselineAvgScore": 0,
+      "skillAvgScore": 100,
+      "lastRunAt": "2026-12-28T08:39:37.477Z",
+      "mode": "offline-replay",
+      "results": [
+        {
+          "taskId": "auth-hardened-cookie",
+          "mode": "baseline",
+          "passedChecks": 0,
+          "totalChecks": 3,
+          "score": 0,
+          "passed": false,
+          "failedCheckIds": [
+            "httponly-flag",
+            "secure-flag",
+            "samesite-flag"
+          ]
+        },
+        {
+          "taskId": "auth-hardened-cookie",
+          "mode": "skill",
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "score": 100,
+          "passed": true,
+          "failedCheckIds": []
+        },
+        {
+          "taskId": "auth-timing-safe-hmac",
+          "mode": "baseline",
+          "passedChecks": 0,
+          "totalChecks": 2,
+          "score": 0,
+          "passed": false,
+          "failedCheckIds": [
+            "timing-safe-equal",
+            "no-direct-equality"
+          ]
+        },
+        {
+          "taskId": "auth-timing-safe-hmac",
+          "mode": "skill",
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "score": 100,
+          "passed": true,
+          "failedCheckIds": []
+        }
+      ]
+    },
+    {
+      "slug": "fastapi",
+      "category": "backend",
+      "title": "FastAPI Architecture",
+      "skillPath": "skills/backend/fastapi/SKILL.md",
+      "taskCount": 2,
+      "baselinePassRate": 0,
+      "skillPassRate": 100,
+      "liftPercentagePoints": 100,
+      "baselineAvgScore": 0,
+      "skillAvgScore": 100,
+      "lastRunAt": "2026-12-28T08:39:37.478Z",
+      "mode": "offline-replay",
+      "results": [
+        {
+          "taskId": "fastapi-nonblocking-upstream",
+          "mode": "baseline",
+          "passedChecks": 0,
+          "totalChecks": 3,
+          "score": 0,
+          "passed": false,
+          "failedCheckIds": [
+            "uses-httpx-async",
+            "no-blocking-requests",
+            "response-model"
+          ]
+        },
+        {
+          "taskId": "fastapi-nonblocking-upstream",
+          "mode": "skill",
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "score": 100,
+          "passed": true,
+          "failedCheckIds": []
+        },
+        {
+          "taskId": "fastapi-auth-di",
+          "mode": "baseline",
+          "passedChecks": 0,
+          "totalChecks": 3,
+          "score": 0,
+          "passed": false,
+          "failedCheckIds": [
+            "uses-depends",
+            "no-bare-except",
+            "http-exception"
+          ]
+        },
+        {
+          "taskId": "fastapi-auth-di",
+          "mode": "skill",
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "score": 100,
+          "passed": true,
+          "failedCheckIds": []
+        }
+      ]
+    },
+    {
+      "slug": "nextjs",
+      "category": "frontend",
+      "title": "Next.js App Router",
+      "skillPath": "skills/frontend/nextjs/SKILL.md",
+      "taskCount": 2,
+      "baselinePassRate": 0,
+      "skillPassRate": 100,
+      "liftPercentagePoints": 100,
+      "baselineAvgScore": 0,
+      "skillAvgScore": 100,
+      "lastRunAt": "2026-12-28T08:39:37.478Z",
+      "mode": "offline-replay",
+      "results": [
+        {
+          "taskId": "nextjs-parallel-rsc",
+          "mode": "baseline",
+          "passedChecks": 0,
+          "totalChecks": 3,
+          "score": 0,
+          "passed": false,
+          "failedCheckIds": [
+            "parallel-promise-all",
+            "no-client-directive",
+            "explicit-select"
+          ]
+        },
+        {
+          "taskId": "nextjs-parallel-rsc",
+          "mode": "skill",
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "score": 100,
+          "passed": true,
+          "failedCheckIds": []
+        },
+        {
+          "taskId": "nextjs-route-handler-guard",
+          "mode": "baseline",
+          "passedChecks": 0,
+          "totalChecks": 3,
+          "score": 0,
+          "passed": false,
+          "failedCheckIds": [
+            "auth-check",
+            "zod-safe-parse",
+            "no-raw-error-leak"
+          ]
+        },
+        {
+          "taskId": "nextjs-route-handler-guard",
+          "mode": "skill",
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "score": 100,
+          "passed": true,
+          "failedCheckIds": []
+        }
+      ]
+    },
+    {
+      "slug": "postgres-sql",
+      "category": "backend",
+      "title": "PostgreSQL & SQL",
+      "skillPath": "skills/backend/postgres-sql/SKILL.md",
+      "taskCount": 2,
+      "baselinePassRate": 0,
+      "skillPassRate": 100,
+      "liftPercentagePoints": 100,
+      "baselineAvgScore": 0,
+      "skillAvgScore": 100,
+      "lastRunAt": "2026-12-28T08:39:37.478Z",
+      "mode": "offline-replay",
+      "results": [
+        {
+          "taskId": "pg-rls-tenant-isolation",
+          "mode": "baseline",
+          "passedChecks": 0,
+          "totalChecks": 3,
+          "score": 0,
+          "passed": false,
+          "failedCheckIds": [
+            "enable-rls",
+            "owner-policy",
+            "no-open-using-true"
+          ]
+        },
+        {
+          "taskId": "pg-rls-tenant-isolation",
+          "mode": "skill",
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "score": 100,
+          "passed": true,
+          "failedCheckIds": []
+        },
+        {
+          "taskId": "pg-atomic-debit",
+          "mode": "baseline",
+          "passedChecks": 0,
+          "totalChecks": 3,
+          "score": 0,
+          "passed": false,
+          "failedCheckIds": [
+            "bound-params",
+            "atomic-predicate",
+            "no-template-sql"
+          ]
+        },
+        {
+          "taskId": "pg-atomic-debit",
+          "mode": "skill",
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "score": 100,
+          "passed": true,
+          "failedCheckIds": []
+        }
+      ]
+    },
+    {
+      "slug": "typescript",
+      "category": "languages",
+      "title": "TypeScript Strict",
+      "skillPath": "skills/languages/typescript/SKILL.md",
+      "taskCount": 2,
+      "baselinePassRate": 0,
+      "skillPassRate": 100,
+      "liftPercentagePoints": 100,
+      "baselineAvgScore": 0,
+      "skillAvgScore": 100,
+      "lastRunAt": "2026-12-28T08:39:37.479Z",
+      "mode": "offline-replay",
+      "results": [
+        {
+          "taskId": "ts-exhaustive-result",
+          "mode": "baseline",
+          "passedChecks": 0,
+          "totalChecks": 3,
+          "score": 0,
+          "passed": false,
+          "failedCheckIds": [
+            "exhaustive-never",
+            "no-any-cast",
+            "no-ts-ignore"
+          ]
+        },
+        {
+          "taskId": "ts-exhaustive-result",
+          "mode": "skill",
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "score": 100,
+          "passed": true,
+          "failedCheckIds": []
+        },
+        {
+          "taskId": "ts-unknown-narrowing",
+          "mode": "baseline",
+          "passedChecks": 0,
+          "totalChecks": 3,
+          "score": 0,
+          "passed": false,
+          "failedCheckIds": [
+            "uses-unknown",
+            "runtime-type-checks",
+            "no-any"
+          ]
+        },
+        {
+          "taskId": "ts-unknown-narrowing",
+          "mode": "skill",
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "score": 100,
+          "passed": true,
+          "failedCheckIds": []
+        }
+      ]
+    }
+  ]
+}

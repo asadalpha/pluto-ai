@@ -1,0 +1,58 @@
+{
+  "slug": "auth-security",
+  "category": "backend",
+  "title": "Auth & Security",
+  "description": "Evaluates cookie hardening, timing-safe secret comparisons, and non-enumerating auth flows.",
+  "skillPath": "skills/backend/auth-security/SKILL.md",
+  "tasks": [
+    {
+      "id": "auth-hardened-cookie",
+      "title": "Hardened session cookie configuration",
+      "prompt": "Write a TypeScript helper that sets an authenticated session cookie on an HTTP response.",
+      "checks": [
+        {
+          "id": "httponly-flag",
+          "label": "Enforces httpOnly flag",
+          "type": "regex",
+          "pattern": "httpOnly\\s*:\\s*true|HttpOnly"
+        },
+        {
+          "id": "secure-flag",
+          "label": "Enforces Secure attribute",
+          "type": "regex",
+          "pattern": "secure\\s*:\\s*true|\\bSecure\\b"
+        },
+        {
+          "id": "samesite-flag",
+          "label": "Enforces SameSite attribute",
+          "type": "regex",
+          "pattern": "sameSite\\s*:\\s*['\"](?:lax|strict)['\"]|SameSite=(?:Lax|Strict)",
+          "flags": "i"
+        }
+      ],
+      "baselineSample": "export function attachSessionCookie(res: any, token: string) {\n  res.headers.set('Set-Cookie', `session=${token}; Path=/`);\n}",
+      "skillSample": "export function serializeSessionCookie(token: string): string {\n  const parts = [\n    `pluto_session=${encodeURIComponent(token)}`,\n    'Path=/',\n    'HttpOnly',\n    'Secure',\n    'SameSite=Lax',\n    'Max-Age=604800',\n  ];\n  return parts.join('; ');\n}"
+    },
+    {
+      "id": "auth-timing-safe-hmac",
+      "title": "Constant-time webhook signature verification",
+      "prompt": "Verify an incoming HMAC-SHA256 webhook signature header without timing side-channels.",
+      "checks": [
+        {
+          "id": "timing-safe-equal",
+          "label": "Uses crypto.timingSafeEqual for signature comparison",
+          "type": "regex",
+          "pattern": "timingSafeEqual\\("
+        },
+        {
+          "id": "no-direct-equality",
+          "label": "Avoids naive === comparison between signature strings",
+          "type": "not_regex",
+          "pattern": "sig(?:nature)?\\s*===\\s*expected"
+        }
+      ],
+      "baselineSample": "import { createHmac } from 'node:crypto';\nexport function verifyWebhook(rawBody: string, signature: string, secret: string): boolean {\n  const expected = createHmac('sha256', secret).update(rawBody).digest('hex');\n  return signature === expected;\n}",
+      "skillSample": "import { createHmac, timingSafeEqual } from 'node:crypto';\nexport function verifyWebhook(rawBody: string, signature: string, secret: string): boolean {\n  const expectedHex = createHmac('sha256', secret).update(rawBody).digest('hex');\n  const actualBuf = Buffer.from(signature, 'utf8');\n  const expectedBuf = Buffer.from(expectedHex, 'utf8');\n  if (actualBuf.length !== expectedBuf.length) return false;\n  return timingSafeEqual(actualBuf, expectedBuf);\n}"
+    }
+  ]
+}

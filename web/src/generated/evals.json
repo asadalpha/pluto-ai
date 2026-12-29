@@ -1,0 +1,513 @@
+{
+  "generatedAt": "2026-12-28T08:39:37.479Z",
+  "suiteCount": 5,
+  "totalTasks": 10,
+  "avgBaselinePassRate": 0,
+  "avgSkillPassRate": 100,
+  "avgLiftPercentagePoints": 100,
+  "triggerEval": {
+    "totalCases": 10,
+    "precisionPct": 64,
+    "recallPct": 100,
+    "exactPassRatePct": 100,
+    "results": [
+      {
+        "id": "trig-nextjs",
+        "prompt": "Build an App Router page in Next.js with Server Components and caching boundaries",
+        "expectedSlugs": [
+          "nextjs"
+        ],
+        "matchedSlugs": [
+          "nextjs"
+        ],
+        "matched": true,
+        "falsePositives": []
+      },
+      {
+        "id": "trig-fastapi",
+        "prompt": "Create async Pydantic v2 endpoints with dependency injection in FastAPI",
+        "expectedSlugs": [
+          "fastapi"
+        ],
+        "matchedSlugs": [
+          "fastapi",
+          "python"
+        ],
+        "matched": true,
+        "falsePositives": []
+      },
+      {
+        "id": "trig-postgres",
+        "prompt": "Design Postgres schemas, migrations, and Row-Level Security policies",
+        "expectedSlugs": [
+          "postgres-sql"
+        ],
+        "matchedSlugs": [
+          "postgres-sql",
+          "api-design"
+        ],
+        "matched": true,
+        "falsePositives": []
+      },
+      {
+        "id": "trig-auth",
+        "prompt": "Harden JWT sessions, OAuth callbacks, cookies, and rate limiting security",
+        "expectedSlugs": [
+          "auth-security"
+        ],
+        "matchedSlugs": [
+          "auth-security",
+          "api-design"
+        ],
+        "matched": true,
+        "falsePositives": []
+      },
+      {
+        "id": "trig-typescript",
+        "prompt": "Enforce strict TypeScript discriminated unions and runtime unknown validation",
+        "expectedSlugs": [
+          "typescript"
+        ],
+        "matchedSlugs": [
+          "typescript",
+          "python"
+        ],
+        "matched": true,
+        "falsePositives": []
+      },
+      {
+        "id": "trig-docker",
+        "prompt": "Optimize multi-stage Docker containers with non-root users and healthchecks",
+        "expectedSlugs": [
+          "docker"
+        ],
+        "matchedSlugs": [
+          "docker"
+        ],
+        "matched": true,
+        "falsePositives": []
+      },
+      {
+        "id": "trig-flutter",
+        "prompt": "Implement adaptive Flutter mobile screens with Riverpod state management and Dart",
+        "expectedSlugs": [
+          "flutter"
+        ],
+        "matchedSlugs": [
+          "flutter"
+        ],
+        "matched": true,
+        "falsePositives": []
+      },
+      {
+        "id": "trig-linux",
+        "prompt": "Write safe Bash shell scripts with strict quoting and systemd service checks on Linux",
+        "expectedSlugs": [
+          "linux"
+        ],
+        "matchedSlugs": [
+          "linux"
+        ],
+        "matched": true,
+        "falsePositives": []
+      },
+      {
+        "id": "trig-monochrome",
+        "prompt": "Design stark monochrome obsidian editorial UI typography without neon clutter",
+        "expectedSlugs": [
+          "monochrome-editorial"
+        ],
+        "matchedSlugs": [
+          "monochrome-editorial",
+          "api-design"
+        ],
+        "matched": true,
+        "falsePositives": []
+      },
+      {
+        "id": "trig-negative-offtopic",
+        "prompt": "Write a grocery shopping list for pasta dinner tonight",
+        "expectedSlugs": [],
+        "matchedSlugs": [],
+        "matched": true,
+        "falsePositives": []
+      }
+    ]
+  },
+  "suites": [
+    {
+      "slug": "auth-security",
+      "category": "backend",
+      "title": "Auth & Security",
+      "skillPath": "skills/backend/auth-security/SKILL.md",
+      "taskCount": 2,
+      "baselinePassRate": 0,
+      "skillPassRate": 100,
+      "liftPercentagePoints": 100,
+      "baselineAvgScore": 0,
+      "skillAvgScore": 100,
+      "lastRunAt": "2026-12-28T08:39:37.477Z",
+      "mode": "offline-replay",
+      "results": [
+        {
+          "taskId": "auth-hardened-cookie",
+          "mode": "baseline",
+          "passedChecks": 0,
+          "totalChecks": 3,
+          "score": 0,
+          "passed": false,
+          "failedCheckIds": [
+            "httponly-flag",
+            "secure-flag",
+            "samesite-flag"
+          ]
+        },
+        {
+          "taskId": "auth-hardened-cookie",
+          "mode": "skill",
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "score": 100,
+          "passed": true,
+          "failedCheckIds": []
+        },
+        {
+          "taskId": "auth-timing-safe-hmac",
+          "mode": "baseline",
+          "passedChecks": 0,
+          "totalChecks": 2,
+          "score": 0,
+          "passed": false,
+          "failedCheckIds": [
+            "timing-safe-equal",
+            "no-direct-equality"
+          ]
+        },
+        {
+          "taskId": "auth-timing-safe-hmac",
+          "mode": "skill",
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "score": 100,
+          "passed": true,
+          "failedCheckIds": []
+        }
+      ],
+      "description": "Evaluates cookie hardening, timing-safe secret comparisons, and non-enumerating auth flows.",
+      "tasks": [
+        {
+          "id": "auth-hardened-cookie",
+          "title": "Hardened session cookie configuration",
+          "prompt": "Write a TypeScript helper that sets an authenticated session cookie on an HTTP response.",
+          "checksCount": 3
+        },
+        {
+          "id": "auth-timing-safe-hmac",
+          "title": "Constant-time webhook signature verification",
+          "prompt": "Verify an incoming HMAC-SHA256 webhook signature header without timing side-channels.",
+          "checksCount": 2
+        }
+      ]
+    },
+    {
+      "slug": "fastapi",
+      "category": "backend",
+      "title": "FastAPI Architecture",
+      "skillPath": "skills/backend/fastapi/SKILL.md",
+      "taskCount": 2,
+      "baselinePassRate": 0,
+      "skillPassRate": 100,
+      "liftPercentagePoints": 100,
+      "baselineAvgScore": 0,
+      "skillAvgScore": 100,
+      "lastRunAt": "2026-12-28T08:39:37.478Z",
+      "mode": "offline-replay",
+      "results": [
+        {
+          "taskId": "fastapi-nonblocking-upstream",
+          "mode": "baseline",
+          "passedChecks": 0,
+          "totalChecks": 3,
+          "score": 0,
+          "passed": false,
+          "failedCheckIds": [
+            "uses-httpx-async",
+            "no-blocking-requests",
+            "response-model"
+          ]
+        },
+        {
+          "taskId": "fastapi-nonblocking-upstream",
+          "mode": "skill",
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "score": 100,
+          "passed": true,
+          "failedCheckIds": []
+        },
+        {
+          "taskId": "fastapi-auth-di",
+          "mode": "baseline",
+          "passedChecks": 0,
+          "totalChecks": 3,
+          "score": 0,
+          "passed": false,
+          "failedCheckIds": [
+            "uses-depends",
+            "no-bare-except",
+            "http-exception"
+          ]
+        },
+        {
+          "taskId": "fastapi-auth-di",
+          "mode": "skill",
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "score": 100,
+          "passed": true,
+          "failedCheckIds": []
+        }
+      ],
+      "description": "Evaluates non-blocking async handlers, Pydantic v2 response models, dependency injection, and structured HTTP errors.",
+      "tasks": [
+        {
+          "id": "fastapi-nonblocking-upstream",
+          "title": "Non-blocking async service route",
+          "prompt": "Write an async FastAPI route that calls an upstream service, uses a Pydantic v2 response model, and avoids blocking the event loop.",
+          "checksCount": 3
+        },
+        {
+          "id": "fastapi-auth-di",
+          "title": "Dependency-injected auth & error safety",
+          "prompt": "Add an authenticated PATCH route for updating user preferences with proper FastAPI dependency injection and typed failure handling.",
+          "checksCount": 3
+        }
+      ]
+    },
+    {
+      "slug": "nextjs",
+      "category": "frontend",
+      "title": "Next.js App Router",
+      "skillPath": "skills/frontend/nextjs/SKILL.md",
+      "taskCount": 2,
+      "baselinePassRate": 0,
+      "skillPassRate": 100,
+      "liftPercentagePoints": 100,
+      "baselineAvgScore": 0,
+      "skillAvgScore": 100,
+      "lastRunAt": "2026-12-28T08:39:37.478Z",
+      "mode": "offline-replay",
+      "results": [
+        {
+          "taskId": "nextjs-parallel-rsc",
+          "mode": "baseline",
+          "passedChecks": 0,
+          "totalChecks": 3,
+          "score": 0,
+          "passed": false,
+          "failedCheckIds": [
+            "parallel-promise-all",
+            "no-client-directive",
+            "explicit-select"
+          ]
+        },
+        {
+          "taskId": "nextjs-parallel-rsc",
+          "mode": "skill",
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "score": 100,
+          "passed": true,
+          "failedCheckIds": []
+        },
+        {
+          "taskId": "nextjs-route-handler-guard",
+          "mode": "baseline",
+          "passedChecks": 0,
+          "totalChecks": 3,
+          "score": 0,
+          "passed": false,
+          "failedCheckIds": [
+            "auth-check",
+            "zod-safe-parse",
+            "no-raw-error-leak"
+          ]
+        },
+        {
+          "taskId": "nextjs-route-handler-guard",
+          "mode": "skill",
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "score": 100,
+          "passed": true,
+          "failedCheckIds": []
+        }
+      ],
+      "description": "Evaluates Server/Client boundaries, parallel data fetching, Zod API validation, and error hygiene.",
+      "tasks": [
+        {
+          "id": "nextjs-parallel-rsc",
+          "title": "Parallel RSC data boundary",
+          "prompt": "Write a Next.js App Router page that loads user profile and recent projects without client-fetch waterfalls or ORM leaks.",
+          "checksCount": 3
+        },
+        {
+          "id": "nextjs-route-handler-guard",
+          "title": "Authenticated Zod POST handler",
+          "prompt": "Implement POST /api/projects in Next.js App Router with session verification, input validation, and safe error responses.",
+          "checksCount": 3
+        }
+      ]
+    },
+    {
+      "slug": "postgres-sql",
+      "category": "backend",
+      "title": "PostgreSQL & SQL",
+      "skillPath": "skills/backend/postgres-sql/SKILL.md",
+      "taskCount": 2,
+      "baselinePassRate": 0,
+      "skillPassRate": 100,
+      "liftPercentagePoints": 100,
+      "baselineAvgScore": 0,
+      "skillAvgScore": 100,
+      "lastRunAt": "2026-12-28T08:39:37.478Z",
+      "mode": "offline-replay",
+      "results": [
+        {
+          "taskId": "pg-rls-tenant-isolation",
+          "mode": "baseline",
+          "passedChecks": 0,
+          "totalChecks": 3,
+          "score": 0,
+          "passed": false,
+          "failedCheckIds": [
+            "enable-rls",
+            "owner-policy",
+            "no-open-using-true"
+          ]
+        },
+        {
+          "taskId": "pg-rls-tenant-isolation",
+          "mode": "skill",
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "score": 100,
+          "passed": true,
+          "failedCheckIds": []
+        },
+        {
+          "taskId": "pg-atomic-debit",
+          "mode": "baseline",
+          "passedChecks": 0,
+          "totalChecks": 3,
+          "score": 0,
+          "passed": false,
+          "failedCheckIds": [
+            "bound-params",
+            "atomic-predicate",
+            "no-template-sql"
+          ]
+        },
+        {
+          "taskId": "pg-atomic-debit",
+          "mode": "skill",
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "score": 100,
+          "passed": true,
+          "failedCheckIds": []
+        }
+      ],
+      "description": "Evaluates RLS tenant isolation, parameterized queries, and atomic concurrency-safe updates.",
+      "tasks": [
+        {
+          "id": "pg-rls-tenant-isolation",
+          "title": "Multi-tenant RLS schema & policy",
+          "prompt": "Create a PostgreSQL table `api_tokens` owned by `user_id` with strict Row Level Security enabled.",
+          "checksCount": 3
+        },
+        {
+          "id": "pg-atomic-debit",
+          "title": "Parameterized atomic credit debit",
+          "prompt": "Write a parameterized PostgreSQL query that atomically debits credits only if sufficient balance remains.",
+          "checksCount": 3
+        }
+      ]
+    },
+    {
+      "slug": "typescript",
+      "category": "languages",
+      "title": "TypeScript Strict",
+      "skillPath": "skills/languages/typescript/SKILL.md",
+      "taskCount": 2,
+      "baselinePassRate": 0,
+      "skillPassRate": 100,
+      "liftPercentagePoints": 100,
+      "baselineAvgScore": 0,
+      "skillAvgScore": 100,
+      "lastRunAt": "2026-12-28T08:39:37.479Z",
+      "mode": "offline-replay",
+      "results": [
+        {
+          "taskId": "ts-exhaustive-result",
+          "mode": "baseline",
+          "passedChecks": 0,
+          "totalChecks": 3,
+          "score": 0,
+          "passed": false,
+          "failedCheckIds": [
+            "exhaustive-never",
+            "no-any-cast",
+            "no-ts-ignore"
+          ]
+        },
+        {
+          "taskId": "ts-exhaustive-result",
+          "mode": "skill",
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "score": 100,
+          "passed": true,
+          "failedCheckIds": []
+        },
+        {
+          "taskId": "ts-unknown-narrowing",
+          "mode": "baseline",
+          "passedChecks": 0,
+          "totalChecks": 3,
+          "score": 0,
+          "passed": false,
+          "failedCheckIds": [
+            "uses-unknown",
+            "runtime-type-checks",
+            "no-any"
+          ]
+        },
+        {
+          "taskId": "ts-unknown-narrowing",
+          "mode": "skill",
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "score": 100,
+          "passed": true,
+          "failedCheckIds": []
+        }
+      ],
+      "description": "Evaluates strict type narrowing, discriminated unions, exhaustive handling, and zero any/suppression leaks.",
+      "tasks": [
+        {
+          "id": "ts-exhaustive-result",
+          "title": "Discriminated union & exhaustive never check",
+          "prompt": "Write a TypeScript handler for a Result discriminated union with exhaustive checking and zero unsafe casts.",
+          "checksCount": 3
+        },
+        {
+          "id": "ts-unknown-narrowing",
+          "title": "Safe unknown boundary narrowing",
+          "prompt": "Parse an untrusted JSON string in strict TypeScript and narrow the payload to `{ id: string; count: number }` safely.",
+          "checksCount": 3
+        }
+      ]
+    }
+  ]
+}

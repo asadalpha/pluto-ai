@@ -1,0 +1,29 @@
+{
+  "name": "@pluto/evals",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Independent Agent Verification Gate & Skill Benchmark Harness (isomorphic core + CLI)",
+  "bin": {
+    "pluto-evals": "./dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./core": {
+      "types": "./dist/core.d.ts",
+      "default": "./dist/core.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "pnpm run build && node --test dist/evals.test.js"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "typescript": "^5"
+  }
+}

@@ -1,0 +1,62 @@
+[
+  {
+    "id": "trig-nextjs",
+    "prompt": "Build an App Router page in Next.js with Server Components and caching boundaries",
+    "expectedSlugs": ["nextjs"],
+    "forbiddenSlugs": ["flutter", "docker"]
+  },
+  {
+    "id": "trig-fastapi",
+    "prompt": "Create async Pydantic v2 endpoints with dependency injection in FastAPI",
+    "expectedSlugs": ["fastapi"],
+    "forbiddenSlugs": ["kubernetes"]
+  },
+  {
+    "id": "trig-postgres",
+    "prompt": "Design Postgres schemas, migrations, and Row-Level Security policies",
+    "expectedSlugs": ["postgres-sql"],
+    "forbiddenSlugs": ["monochrome-editorial"]
+  },
+  {
+    "id": "trig-auth",
+    "prompt": "Harden JWT sessions, OAuth callbacks, cookies, and rate limiting security",
+    "expectedSlugs": ["auth-security"],
+    "forbiddenSlugs": ["tailwindcss"]
+  },
+  {
+    "id": "trig-typescript",
+    "prompt": "Enforce strict TypeScript discriminated unions and runtime unknown validation",
+    "expectedSlugs": ["typescript"],
+    "forbiddenSlugs": ["linux"]
+  },
+  {
+    "id": "trig-docker",
+    "prompt": "Optimize multi-stage Docker containers with non-root users and healthchecks",
+    "expectedSlugs": ["docker"],
+    "forbiddenSlugs": ["fastapi"]
+  },
+  {
+    "id": "trig-flutter",
+    "prompt": "Implement adaptive Flutter mobile screens with Riverpod state management and Dart",
+    "expectedSlugs": ["flutter"],
+    "forbiddenSlugs": ["nextjs"]
+  },
+  {
+    "id": "trig-linux",
+    "prompt": "Write safe Bash shell scripts with strict quoting and systemd service checks on Linux",
+    "expectedSlugs": ["linux"],
+    "forbiddenSlugs": ["kotlin"]
+  },
+  {
+    "id": "trig-monochrome",
+    "prompt": "Design stark monochrome obsidian editorial UI typography without neon clutter",
+    "expectedSlugs": ["monochrome-editorial"],
+    "forbiddenSlugs": ["postgres-sql"]
+  },
+  {
+    "id": "trig-negative-offtopic",
+    "prompt": "Write a grocery shopping list for pasta dinner tonight",
+    "expectedSlugs": [],
+    "forbiddenSlugs": ["nextjs", "fastapi", "postgres-sql", "docker"]
+  }
+]

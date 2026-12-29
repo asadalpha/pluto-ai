@@ -10,7 +10,14 @@
     "start": "pnpm --filter web start",
     "lint": "pnpm --filter web lint",
     "mcp:build": "pnpm --filter @pluto/mcp build",
+    "packages:build": "pnpm --filter @pluto/audit build && pnpm --filter @pluto/evals build && pnpm --filter @pluto/context build",
     "sync:skills": "node scripts/generate-skills-index.mjs",
+    "sync:evals": "node scripts/generate-evals-index.mjs",
+    "audit:scan": "pnpm --filter @pluto/audit build && node packages/audit/dist/cli.js",
+    "verify:gate": "pnpm --filter @pluto/evals build && node packages/evals/dist/cli.js verify",
+    "evals:triggers": "pnpm --filter @pluto/evals build && node packages/evals/dist/cli.js triggers",
+    "context:lint": "pnpm --filter @pluto/context build && node packages/context/dist/cli.js lint",
+    "test:core": "pnpm --filter @pluto/audit test && pnpm --filter @pluto/evals test && pnpm --filter @pluto/context test",
     "test:mcp": "node scripts/verify-mcp.mjs",
     "validate:skills": "node scripts/validate-skills.mjs"
   }

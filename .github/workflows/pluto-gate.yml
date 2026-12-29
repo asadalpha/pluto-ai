@@ -1,0 +1,61 @@
+name: Pluto Verification Gate
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.11.2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Validate SKILL.md manifests
+        run: pnpm validate:skills
+
+      - name: Build and test core packages
+        run: pnpm test:core
+
+      - name: Verify MCP server tools
+        run: pnpm mcp:build && pnpm test:mcp
+
+      - name: Sync skill and eval indexes
+        run: pnpm sync:skills && pnpm sync:evals
+
+      - name: Check skill trigger routing and context lint
+        run: pnpm evals:triggers && pnpm context:lint
+
+      - name: Run Pluto Security Audit on repository
+        run: node packages/audit/dist/cli.js .
+
+      - name: Run Pluto Diff Integrity Gate
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ] && [ -n "${{ github.event.pull_request.base.sha }}" ]; then
+            git diff "${{ github.event.pull_request.base.sha }}...HEAD" --unified=3 > /tmp/pr.diff
+            node packages/evals/dist/cli.js verify --diff /tmp/pr.diff
+          else
+            git diff HEAD~1 HEAD --unified=3 > /tmp/push.diff || true
+            node packages/evals/dist/cli.js verify --diff /tmp/push.diff
+          fi
+
+      - name: Lint and build Next.js hub
+        run: pnpm lint && pnpm build
